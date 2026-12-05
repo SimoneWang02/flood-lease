@@ -1,0 +1,22 @@
+{
+    "label": "110-11 QUEENS BOULEVARD, Forest Hills, NY, USA",
+    "lat": 40.72022,
+    "lon": -73.839598,
+    "bbl": "4022370001",
+    "coastal": {
+        "fshri": 3,
+        "ss_cur": null,
+        "ss_50s": null,
+        "ss_80s": null,
+        "tid_20s": null,
+        "tid_50s": null,
+        "tid_80s": null
+    },
+    "rainfall": {
+        "category": null
+    },
+    "lead": {
+        "material": "Non-Lead",
+        "address": "110-17 QUEENS BOULEVARD"
+    }
+}

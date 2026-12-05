@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "FloodLease",
-  description: "Flood risk and lease disclosure check for NYC renters",
+  description: "Flood, lead pipe and lease disclosure check for NYC renters",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,0 +1,28 @@
+{
+  "rider_present": true,
+  "items": {
+    "1a_fema_floodplain": {
+      "status": "disclosed",
+      "quote": "The Premises are not located in a FEMA-designated floodplain."
+    },
+    "1b_sfha_100yr": {
+      "status": "disclosed",
+      "quote": "The Premises are not located in a Special Flood Hazard Area (100-year floodplain)."
+    },
+    "1c_moderate_risk_500yr": {
+      "status": "missing",
+      "quote": ""
+    },
+    "1d_prior_flood_damage": {
+      "status": "missing",
+      "quote": ""
+    },
+    "2_renter_flood_insurance_notice": {
+      "status": "missing",
+      "quote": ""
+    }
+  },
+  "unit_floor_mentioned": "unknown",
+  "landlord_name": "Maple Court Realty LLC",
+  "confidence": 0.95
+}

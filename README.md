@@ -45,7 +45,7 @@ Example response for `120 Broadway, Manhattan` (from `data/fallback/120-broadway
 
 - `coastal` holds NYC Flood Vulnerability Index scores from 1 to 5 for the census tract. `ss_*` are storm surge scenarios (current, 2050s, 2080s) and `tid_*` are tidal flooding scenarios (2020s, 2050s, 2080s). `null` means the tract is not exposed in that scenario.
 - `fshri` is the Flood Susceptibility to Harm and Recovery Index, from 1 to 5.
-- `rainfall.category` comes from the moderate stormwater scenario (2.13 in/hr of rain, current sea levels):
+- `rainfall.category` comes from the moderate stormwater scenario (2.13 in/hr of rain, current sea levels). It is the worst category found within 30 m (about 100 ft) of the point, because the modeled flood areas follow the streets while an address point sits on the building:
   - `1` = nuisance flooding (4 in to under 1 ft)
   - `2` = deep and contiguous flooding (1 ft or more)
   - `null` = outside the modeled flooding

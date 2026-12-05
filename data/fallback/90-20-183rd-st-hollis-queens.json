@@ -1,0 +1,22 @@
+{
+    "label": "90-20 183 STREET, Hollis, NY, USA",
+    "lat": 40.710476,
+    "lon": -73.777972,
+    "bbl": "4099040027",
+    "coastal": {
+        "fshri": 5,
+        "ss_cur": null,
+        "ss_50s": null,
+        "ss_80s": null,
+        "tid_20s": null,
+        "tid_50s": null,
+        "tid_80s": null
+    },
+    "rainfall": {
+        "category": 2
+    },
+    "lead": {
+        "material": "Lead",
+        "address": "90-20 183 STREET"
+    }
+}

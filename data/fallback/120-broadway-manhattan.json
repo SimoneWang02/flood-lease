@@ -1,6 +1,8 @@
 {
+    "label": "120 B'WAY, New York, NY, USA",
     "lat": 40.708233,
     "lon": -74.010542,
+    "bbl": "1000477501",
     "coastal": {
         "fshri": 1,
         "ss_cur": 2,
@@ -12,5 +14,9 @@
     },
     "rainfall": {
         "category": null
+    },
+    "lead": {
+        "material": "Non-Lead",
+        "address": "120 BROADWAY"
     }
 }

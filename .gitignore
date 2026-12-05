@@ -38,3 +38,6 @@ build/
 out/
 next-env.d.ts
 *.tsbuildinfo
+
+# Dev-only lookup log written by /api/risk
+.floodlease/
