@@ -295,7 +295,7 @@ export default function Home() {
 
           {/* One map. On phones it sits in the flow under the address; on wide screens it fills the right side. */}
           <div
-            className={`relative mt-6 h-60 overflow-hidden rounded-md border-2 border-ink sm:h-80 lg:fixed lg:inset-y-0 lg:right-0 lg:left-[var(--pane)] lg:mt-0 lg:h-auto lg:rounded-none lg:border-0 lg:border-l-2 ${
+            className={`relative mt-6 h-60 overflow-hidden rounded-md border-2 border-ink sm:h-80 lg:fixed lg:inset-y-0 lg:right-0 lg:left-[var(--pane)] lg:mt-0 lg:h-auto lg:rounded-none lg:border-0 lg:border-l lg:border-rule ${
               idle ? "max-lg:mt-10" : ""
             }`}
           >
