@@ -1,37 +1,87 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ActionPack from "./components/ActionPack";
 import AddressSearch from "./components/AddressSearch";
 import BasementBanner from "./components/BasementBanner";
 import LeadCard from "./components/LeadCard";
 import LeaseChecklist from "./components/LeaseChecklist";
-import LeaseUpload from "./components/LeaseUpload";
-import RiskCard from "./components/RiskCard";
+import { RainSection, SeaSection } from "./components/RiskCard";
+import Summary from "./components/Summary";
 import TrueCostCard from "./components/TrueCostCard";
-import UnitInputs from "./components/UnitInputs";
+import UnitCutaway from "./components/UnitCutaway";
+import { BTN_SECONDARY } from "./components/ui";
 import { FLOOD_COLORS, isRiskResult, prettyLabel, type Floor, type RiskQuery } from "./lib/risk";
-import { leaseContradicts } from "./lib/rules";
 import { useLeaseAudit } from "./lib/useLeaseAudit";
 
 // Leaflet reads `window` when imported, so the map renders only in the browser.
 const FloodMap = dynamic(() => import("./components/FloodMap"), {
   ssr: false,
-  loading: () => <div className="grid h-full place-items-center text-sm text-slate-600">Loading map…</div>,
+  loading: () => <div className="grid h-full place-items-center bg-concrete text-ink-3">Loading the flood map…</div>,
 });
 
 type Lookup = { status: number; source: string | null; body: unknown; query: RiskQuery };
 
-const EXAMPLE_ADDRESS = "120 Broadway, Manhattan";
+const FLOORS: Floor[] = ["basement", "cellar", "ground", "upper"];
+const EXAMPLES: { label: string; address: string; floor: Floor }[] = [
+  { label: "A basement in Hollis, Queens", address: "90-20 183rd St, Hollis, Queens", floor: "basement" },
+  { label: "An upper floor in Forest Hills", address: "110-11 Queens Blvd, Forest Hills, Queens", floor: "upper" },
+  { label: "Near the water in Lower Manhattan", address: "120 Broadway, Manhattan", floor: "ground" },
+];
 const ERROR_ID = "lookup-error";
 
 function errorMessage(status: number, body: unknown): string {
   const detail = (body as { error?: unknown } | null)?.error;
-  if (status === 404) return "We couldn't find that address. Check the spelling or pick from the list, then try again.";
+  if (status === 404) return "No New York City address matches that. Check the spelling, or pick one from the suggestions.";
   if (status === 400 && typeof detail === "string") return detail;
-  if (status === 502) return "We couldn't reach the city's flood data just now. Please try again in a moment.";
-  return "Something went wrong. Please try again.";
+  if (status === 502) return "City flood data isn't responding. Try again in a minute.";
+  return "The check didn't finish. Try again.";
+}
+
+// Keep the lookup and floor in the URL, so a result can be shared or reloaded.
+function writeUrl(query: RiskQuery | null, floor: Floor | null) {
+  const params = new URLSearchParams(window.location.search);
+  if (query) {
+    for (const k of ["address", "lat", "lon"]) params.delete(k);
+    if ("address" in query) params.set("address", query.address);
+    else {
+      params.set("lat", String(query.lat));
+      params.set("lon", String(query.lon));
+    }
+  }
+  if (floor) params.set("floor", floor);
+  else params.delete("floor");
+  const qs = params.toString();
+  window.history.replaceState(null, "", qs ? `?${qs}` : window.location.pathname);
+}
+
+function MapLegend({ showRing, className, compact }: { showRing: boolean; className: string; compact?: boolean }) {
+  return (
+    <div className={className}>
+      {compact ? (
+        <p className="font-bold">Heavy-rain flooding:</p>
+      ) : (
+        <>
+          <p className="font-bold leading-tight">Heavy-rain flooding</p>
+          <p className="text-xs text-ink-3">City model, about 2 in of rain an hour</p>
+        </>
+      )}
+      <p className={`flex items-center gap-2 ${compact ? "" : "mt-1.5"}`}>
+        <span aria-hidden="true" className="h-3 w-4 rounded-[2px]" style={{ background: FLOOD_COLORS.nuisance }} />4 in to 1 ft
+      </p>
+      <p className={`flex items-center gap-2 ${compact ? "" : "mt-0.5"}`}>
+        <span aria-hidden="true" className="h-3 w-4 rounded-[2px]" style={{ background: FLOOD_COLORS.deep }} />1 ft or more
+      </p>
+      {showRing && (
+        <p className={`flex items-center gap-2 ${compact ? "" : "mt-0.5"}`}>
+          <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border-[3px] border-ink" />
+          Area checked (100 ft)
+        </p>
+      )}
+    </div>
+  );
 }
 
 export default function Home() {
@@ -40,13 +90,23 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [pendingPoint, setPendingPoint] = useState<{ lat: number; lon: number } | null>(null);
   const [offline, setOffline] = useState(false);
-  const [floor, setFloor] = useState<Floor | null>(null);
+  const [floor, setFloorState] = useState<Floor | null>(null);
   const [rent, setRent] = useState<number | null>(null);
+  const [debug, setDebug] = useState(false);
   const lease = useLeaseAudit();
   const latest = useRef(0);
+  const resultsHeading = useRef<HTMLHeadingElement>(null);
+  // Set when the person asked for a check, so the page moves to the answer (not on a URL reload).
+  const revealNext = useRef<"focus" | "scroll" | null>(null);
 
-  const check = useCallback(async (query: RiskQuery) => {
+  const setFloor = useCallback((f: Floor | null) => {
+    setFloorState(f);
+    writeUrl(null, f);
+  }, []);
+
+  const check = useCallback(async (query: RiskQuery, reveal: "focus" | "scroll" | null = null) => {
     const id = ++latest.current;
+    revealNext.current = reveal;
     setLoading(true);
     setOffline(false);
     setPendingPoint("lat" in query ? query : null);
@@ -62,12 +122,7 @@ export default function Home() {
       if ("lat" in query) {
         setText(isRiskResult(body) && body.label ? prettyLabel(body.label) : "");
       }
-      // Keep the lookup in the URL so it can be shared or reloaded.
-      const params =
-        "address" in query
-          ? new URLSearchParams({ address: query.address })
-          : new URLSearchParams({ lat: String(query.lat), lon: String(query.lon) });
-      window.history.replaceState(null, "", `?${params}`);
+      writeUrl(query, new URLSearchParams(window.location.search).get("floor") as Floor | null);
     } catch {
       if (id === latest.current) setOffline(true);
     } finally {
@@ -78,7 +133,7 @@ export default function Home() {
     }
   }, []);
 
-  // Run the lookup named in the URL (?address=… or ?lat=…&lon=…) on first load.
+  // Run the lookup named in the URL (?address=… or ?lat=…&lon=…, plus &floor=…) on first load.
   // The ref stops React's development double-run from calling the API twice.
   const ranFromUrl = useRef(false);
   useEffect(() => {
@@ -88,17 +143,33 @@ export default function Home() {
     const address = params.get("address");
     const lat = Number(params.get("lat"));
     const lon = Number(params.get("lon"));
+    const f = params.get("floor") as Floor | null;
+    // Syncing from the URL, an external source, on mount.
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (f && FLOORS.includes(f)) setFloorState(f);
+    setDebug(params.has("debug"));
     if (address) {
-      // Syncing from the URL, an external source, on mount.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setText(address);
       void check({ address });
     } else if (params.has("lat") && params.has("lon") && Number.isFinite(lat) && Number.isFinite(lon)) {
       void check({ lat, lon });
     }
+    /* eslint-enable react-hooks/set-state-in-effect */
   }, [check]);
 
   const result = lookup && lookup.status === 200 && isRiskResult(lookup.body) ? lookup.body : null;
+
+  // After a check the person asked for, bring the answer into view (and focus it, for form submits).
+  useEffect(() => {
+    const reveal = revealNext.current;
+    const heading = resultsHeading.current;
+    if (!reveal || !heading || loading) return;
+    revealNext.current = null;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reveal === "focus") heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  }, [lookup, loading]);
+
   const failed = !loading && (offline || (lookup !== null && !result));
   const mapPoint = pendingPoint ?? (result ? { lat: result.lat, lon: result.lon } : null);
   const fromMap = lookup ? "lat" in lookup.query : false;
@@ -108,180 +179,174 @@ export default function Home() {
       : `${result.lat.toFixed(5)}, ${result.lon.toFixed(5)}`
     : null;
   const addressError = failed && !offline && lookup && "address" in lookup.query && [400, 404].includes(lookup.status);
+  const idle = !loading && !lookup && !offline;
 
-  const status = loading
-    ? "Checking city flood data…"
-    : result
-      ? `Results for ${shownLabel} are below.`
-      : "";
+  const status = loading ? "Checking city records…" : result ? `Results for ${shownLabel} are below.` : "";
 
   return (
-    <div className="min-h-full bg-slate-50 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline gap-x-3 gap-y-0.5 px-4 py-4 sm:px-6">
-          <h1 className="text-xl font-bold tracking-tight text-blue-800">FloodLease</h1>
-          <p className="text-sm text-slate-600">Flood, lead pipes and your lease, before you sign.</p>
-        </div>
-      </header>
+    <div className="min-h-screen">
+      <div className="px-5 pb-10 sm:px-8 lg:w-[var(--pane)] lg:px-10">
+        <header className="flex items-baseline justify-between gap-4 pt-5 pb-8 sm:pt-7">
+          <Link href="/" className="font-display text-[1.75rem] font-black leading-none tracking-tight">
+            FloodLease
+          </Link>
+          <p className="text-right text-sm text-ink-3">For New York City renters</p>
+        </header>
 
-      <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-        <AddressSearch
-          value={text}
-          onChange={setText}
-          onSubmit={(address) => void check({ address })}
-          loading={loading}
-          errorId={addressError ? ERROR_ID : undefined}
-        />
-        <div className="mt-3">
-          <UnitInputs floor={floor} onFloor={setFloor} rent={rent} onRent={setRent} />
-        </div>
-        <div className="mt-3">
-          <LeaseUpload onFile={(file) => void lease.upload(file)} disabled={lease.loading} />
-        </div>
-        <p role="status" className="sr-only">
-          {status}
-        </p>
+        <main>
+          <h1 className="font-display text-[2.5rem] font-black leading-[1.02] tracking-tight sm:text-[3.25rem]">
+            <span className="waterline">Could this apartment flood?</span>
+          </h1>
+          <p className="mt-3 max-w-[36rem] text-lg text-ink-2">
+            Check any address against the city&apos;s flood maps and lead pipe records, then check the lease for the
+            flood disclosure New York law requires.
+          </p>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
-          <section aria-label="Results">
-            {loading && !result && (
-              <p className="rounded-xl bg-white p-5 text-slate-700 shadow-sm ring-1 ring-slate-200">
-                Checking city flood data…
+          <div className="mt-6">
+            <AddressSearch
+              value={text}
+              onChange={setText}
+              onSubmit={(address) => void check({ address }, "focus")}
+              loading={loading}
+              errorId={addressError ? ERROR_ID : undefined}
+            />
+          </div>
+          <p role="status" className="sr-only">
+            {status}
+          </p>
+
+          {idle && (
+            <div className="mt-8">
+              <p className="font-bold">Or try an example</p>
+              <ul className="mt-2 flex flex-wrap gap-2">
+                {EXAMPLES.map((ex) => (
+                  <li key={ex.address}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setText(ex.address);
+                        setFloor(ex.floor);
+                        void check({ address: ex.address }, "focus");
+                      }}
+                      className={BTN_SECONDARY}
+                    >
+                      {ex.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-10 grid gap-6 sm:grid-cols-3">
+                <p>
+                  <strong className="block font-display text-lg">Flooding</strong>
+                  <span className="text-ink-2">From heavy rain on the street, and from the sea now and in future decades.</span>
+                </p>
+                <p>
+                  <strong className="block font-display text-lg">Lead pipes</strong>
+                  <span className="text-ink-2">What the city&apos;s records say about the pipe that brings water in.</span>
+                </p>
+                <p>
+                  <strong className="block font-display text-lg">Your lease</strong>
+                  <span className="text-ink-2">Whether it has the five flood disclosures required since June 2023.</span>
+                </p>
+              </div>
+              <p className="mt-8 max-w-prose border-l-4 border-flood-deep pl-4 text-ink-2">
+                In the remnants of Hurricane Ida in 2021, 11 of the 13 people who died in New York City were in
+                basement apartments.
+              </p>
+            </div>
+          )}
+
+          {loading && !result && (
+            <p className="mt-10 font-display text-2xl font-extrabold text-ink-2">Checking city records…</p>
+          )}
+
+          {failed && (
+            <div id={ERROR_ID} role="alert" className="mt-10 rounded-md border-2 border-alarm bg-alarm-tint p-5">
+              <p className="font-bold text-alarm">
+                {offline ? "You're offline. Reconnect, then try again." : errorMessage(lookup?.status ?? 0, lookup?.body)}
+              </p>
+              {lookup && (
+                <button type="button" onClick={() => void check(lookup.query, "focus")} className={`mt-3 ${BTN_SECONDARY}`}>
+                  Try again
+                </button>
+              )}
+            </div>
+          )}
+
+          {result && !failed && (
+            <div className={`mt-12 transition-opacity ${loading ? "opacity-50" : ""}`}>
+              <p className="text-ink-3">{fromMap ? "Results for the map point near" : "Results for"}</p>
+              <h2
+                ref={resultsHeading}
+                tabIndex={-1}
+                className="scroll-mt-4 font-display text-[2rem] font-black leading-tight tracking-tight focus:outline-none"
+              >
+                {shownLabel}
+              </h2>
+              <p className="mt-1 text-sm text-ink-3">
+                {lookup?.source === "fallback"
+                  ? "From a saved copy of city data. Live data didn't respond."
+                  : "From live city data."}{" "}
+                Wrong spot? Pick the right one on the map.
+              </p>
+            </div>
+          )}
+
+          {/* One map. On phones it sits in the flow under the address; on wide screens it fills the right side. */}
+          <div
+            className={`relative mt-6 h-60 overflow-hidden rounded-md border-2 border-ink sm:h-80 lg:fixed lg:inset-y-0 lg:right-0 lg:left-[var(--pane)] lg:mt-0 lg:h-auto lg:rounded-none lg:border-0 lg:border-l-2 ${
+              idle ? "max-lg:mt-10" : ""
+            }`}
+          >
+            <FloodMap point={mapPoint} pending={pendingPoint !== null} onPick={(lat, lon) => void check({ lat, lon }, "scroll")} />
+            <MapLegend showRing={mapPoint !== null} className="pointer-events-none absolute right-4 top-4 z-[1000] hidden rounded-md border-2 border-ink bg-white px-3 py-2 lg:block" />
+            {!mapPoint && (
+              <p className="pointer-events-none absolute bottom-8 left-1/2 z-[1000] -translate-x-1/2 rounded-md bg-ink px-3 py-1.5 text-sm font-bold whitespace-nowrap text-white">
+                Or pick any spot on the map
               </p>
             )}
+          </div>
 
-            {failed && (
-              <div id={ERROR_ID} role="alert" className="rounded-xl bg-red-50 p-5 text-red-900 ring-1 ring-red-200">
-                <p>
-                  {offline
-                    ? "No connection. Check your internet and try again."
-                    : errorMessage(lookup?.status ?? 0, lookup?.body)}
-                </p>
-                {lookup && (
-                  <button
-                    type="button"
-                    onClick={() => void check(lookup.query)}
-                    className="mt-3 rounded-lg bg-white px-3 py-1.5 text-sm font-medium text-red-900 ring-1 ring-red-300 hover:bg-red-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-700"
-                  >
-                    Try again
-                  </button>
-                )}
-              </div>
-            )}
+          <MapLegend showRing={mapPoint !== null} className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:hidden" compact />
 
-            {result && !failed && (
-              <div className={`transition-opacity ${loading ? "opacity-50" : ""}`}>
-                {loading && <p className="mb-2 text-sm font-medium text-slate-700">Checking city flood data…</p>}
-                <div className="mb-4">
-                  <p className="text-sm text-slate-600">{fromMap ? "Map point near:" : "We matched your search to:"}</p>
-                  <h2 className="text-lg font-semibold text-slate-900">{shownLabel}</h2>
-                  <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-slate-600">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
-                      <span
-                        aria-hidden="true"
-                        className={`h-2 w-2 rounded-full ${lookup?.source === "fallback" ? "bg-amber-500" : "bg-emerald-600"}`}
-                      />
-                      {lookup?.source === "fallback" ? "Saved data (offline copy)" : "Live city data"}
-                    </span>
-                    <span>Is this the right place? Check the ring on the map.</span>
-                  </p>
-                </div>
-                <div className="space-y-4">
-                  <BasementBanner floor={floor} risk={result} />
-                  <RiskCard result={result} />
-                  <LeadCard lead={result.lead ?? null} bbl={result.bbl} />
-                  <LeaseChecklist
-                    audit={lease.audit}
-                    loading={lease.loading}
-                    error={lease.error}
-                    contradiction={leaseContradicts(lease.audit, result)}
-                    source={lease.source}
-                  />
-                  <TrueCostCard rent={rent} floor={floor} risk={result} />
-                  <ActionPack
-                    address={result.label ?? text}
-                    floor={floor}
-                    rent={rent}
-                    risk={result}
-                    lease={lease.audit}
-                  />
-                </div>
-              </div>
-            )}
-
-            {!loading && !lookup && !offline && (
-              <div className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-                <h2 className="text-lg font-semibold">Check any NYC address</h2>
-                <p className="mt-1 text-sm text-slate-700">
-                  See what city flood data suggests near an address: from heavy rain, and from the sea now and in the
-                  future. Type an address above, or click the map.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setText(EXAMPLE_ADDRESS);
-                    document.getElementById("address")?.focus();
-                    void check({ address: EXAMPLE_ADDRESS });
-                  }}
-                  className="mt-3 rounded-lg border border-slate-400 px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
-                >
-                  Try {EXAMPLE_ADDRESS}
-                </button>
-              </div>
-            )}
-
-            {!result && (
-              <div className="mt-4">
-                <LeaseChecklist
-                  audit={lease.audit}
-                  loading={lease.loading}
-                  error={lease.error}
-                  contradiction={false}
-                  source={lease.source}
-                />
-              </div>
-            )}
-
-            {lookup && (
-              <details className="mt-4 text-sm text-slate-600">
-                <summary className="cursor-pointer">Raw data</summary>
-                <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs text-slate-100">
-                  {JSON.stringify(lookup.body, null, 2)}
-                </pre>
-              </details>
-            )}
-          </section>
-
-          <section aria-labelledby="map-heading">
-            <h2 id="map-heading" className="sr-only">
-              Flood map
-            </h2>
-            <div className="relative h-80 overflow-hidden rounded-xl shadow-sm ring-1 ring-slate-200 sm:h-96 lg:sticky lg:top-4 lg:h-[560px]">
-              <FloodMap
-                point={mapPoint}
-                pending={pendingPoint !== null}
-                onPick={(lat, lon) => void check({ lat, lon })}
+          {result && !failed && (
+            <div className={`mt-10 space-y-12 transition-opacity ${loading ? "opacity-50" : ""}`}>
+              <UnitCutaway floor={floor} onFloor={setFloor} category={result.rainfall.category} hasResult />
+              <BasementBanner floor={floor} risk={result} />
+              <Summary risk={result} floor={floor} rent={rent} lease={lease.audit} leaseLoading={lease.loading} />
+              <RainSection category={result.rainfall.category} floor={floor} />
+              <LeaseChecklist
+                audit={lease.audit}
+                loading={lease.loading}
+                error={lease.error}
+                source={lease.source}
+                risk={result}
+                onFile={(file) => void lease.upload(file)}
               />
-              <div className="pointer-events-none absolute right-2 top-2 z-[1000] rounded-md bg-white/95 px-2.5 py-1.5 text-xs text-slate-700 shadow-sm ring-1 ring-slate-200">
-                <p className="font-medium text-slate-900">Heavy rain, about 2 in/hr (approximate)</p>
-                <p className="mt-1 flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-3 w-3 rounded-sm" style={{ background: FLOOD_COLORS.nuisance }} />
-                  Shallow (4 in to 1 ft)
-                </p>
-                <p className="mt-0.5 flex items-center gap-1.5">
-                  <span aria-hidden="true" className="h-3 w-3 rounded-sm" style={{ background: FLOOD_COLORS.deep }} />
-                  Deep (1 ft or more)
-                </p>
-              </div>
+              <ActionPack address={result.label ?? text} floor={floor} rent={rent} risk={result} lease={lease.audit} />
+              <LeadCard lead={result.lead ?? null} bbl={result.bbl} />
+              <SeaSection coastal={result.coastal} />
+              <TrueCostCard rent={rent} onRent={setRent} floor={floor} risk={result} />
             </div>
-            <p className="mt-2 text-xs text-slate-600">Click the map to check any spot.</p>
-          </section>
-        </div>
-      </main>
+          )}
+        </main>
 
-      <footer className="mx-auto max-w-6xl px-4 pb-8 text-xs text-slate-600 sm:px-6">
-        Not legal advice. Results describe the area near a location, not your building.
-      </footer>
+        <footer className="mt-16 border-t-2 border-ink pt-5 text-sm text-ink-3">
+          <p className="max-w-prose">
+            Not legal advice. Results describe the area near a location, not your building. Data from NYC Open Data, NYC
+            DEP and NYC Emergency Management.
+          </p>
+          {debug && lookup && (
+            <details className="mt-4">
+              <summary className="cursor-pointer">Raw data</summary>
+              <pre className="mt-2 overflow-x-auto rounded-md bg-ink p-4 text-xs text-white">
+                {JSON.stringify(lookup.body, null, 2)}
+              </pre>
+            </details>
+          )}
+        </footer>
+      </div>
     </div>
   );
 }

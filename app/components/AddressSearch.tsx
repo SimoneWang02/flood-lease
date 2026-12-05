@@ -91,8 +91,8 @@ export default function AddressSearch({ value, onChange, onSubmit, loading, erro
 
   return (
     <form onSubmit={submit} className="w-full" role="search">
-      <label htmlFor="address" className="mb-1.5 block text-sm font-medium text-slate-700">
-        NYC address
+      <label htmlFor="address" className="mb-2 block font-bold">
+        Address in New York City
       </label>
       <div className="flex flex-col gap-2 sm:flex-row">
         <div className="relative flex-1">
@@ -105,7 +105,7 @@ export default function AddressSearch({ value, onChange, onSubmit, loading, erro
             maxLength={200}
             autoComplete="off"
             spellCheck={false}
-            placeholder="e.g. 120 Broadway, Manhattan"
+            placeholder="Street address and borough"
             role="combobox"
             aria-autocomplete="list"
             aria-expanded={visible}
@@ -121,14 +121,14 @@ export default function AddressSearch({ value, onChange, onSubmit, loading, erro
             onKeyDown={onKeyDown}
             onBlur={() => setOpen(false)}
             onFocus={() => typed.current && suggestions.length > 0 && setOpen(true)}
-            className="w-full rounded-lg border border-slate-500 bg-white px-3.5 py-2.5 text-base text-slate-900 shadow-sm placeholder:text-slate-500 focus:border-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-600/40"
+            className="w-full rounded-md border-2 border-ink bg-white px-4 py-3 text-lg text-ink placeholder:text-ink-3 focus-visible:outline-offset-2"
           />
           <ul
             id={listId}
             role="listbox"
             aria-label="Address suggestions"
             hidden={!visible}
-            className="absolute z-[1100] mt-1 max-h-72 w-full overflow-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+            className="absolute z-[1100] mt-1 max-h-72 w-full overflow-auto rounded-md border-2 border-ink bg-white py-1 shadow-[0_6px_0_rgba(23,32,28,0.12)]"
           >
             {suggestions.map((s, i) => (
               <li
@@ -140,9 +140,7 @@ export default function AddressSearch({ value, onChange, onSubmit, loading, erro
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => choose(s)}
                 onMouseEnter={() => setActive(i)}
-                className={`cursor-pointer px-3.5 py-2 text-sm text-slate-800 ${
-                  i === active ? "bg-blue-50 text-blue-900" : ""
-                }`}
+                className={`cursor-pointer px-4 py-2.5 text-ink ${i === active ? "bg-ink text-white" : ""}`}
               >
                 {prettyLabel(s.label)}
               </li>
@@ -155,9 +153,9 @@ export default function AddressSearch({ value, onChange, onSubmit, loading, erro
         <button
           type="submit"
           aria-disabled={loading}
-          className="rounded-lg bg-blue-700 px-5 py-2.5 font-medium text-white shadow-sm hover:bg-blue-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 aria-disabled:cursor-wait aria-disabled:opacity-70"
+          className="shrink-0 rounded-md bg-ink px-6 py-3 text-lg font-bold text-white hover:bg-ink-2 aria-disabled:cursor-wait aria-disabled:opacity-70"
         >
-          {loading ? "Checking…" : "Check risk"}
+          {loading ? "Checking…" : "Check this address"}
         </button>
       </div>
     </form>

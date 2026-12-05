@@ -1,208 +1,128 @@
-import { FLOOD_COLORS, tierText, type RiskResult } from "../lib/risk";
+import { tierText, type Floor, type RiskResult } from "../lib/risk";
+import { coastalExposure, rainVerdict, seaVerdict } from "../lib/verdicts";
+import { Section, Verdict } from "./ui";
 
-// Warm scale with no blue, so blue keeps meaning "water" on the map and in the rain card.
+export function RainSection({ category, floor }: { category: number | null; floor: Floor | null }) {
+  const v = rainVerdict(category, floor);
+  const body =
+    category === 2
+      ? "In a heavy rainstorm, the city's model shows water a foot or more deep, spread across connected streets, within about 100 ft of this spot."
+      : category === 1
+        ? "In a heavy rainstorm, the city's model shows shallow water on the street within about 100 ft of this spot."
+        : "The model shows no street flooding within about 100 ft. That's not a guarantee: heavier rain can flood any part of the city, especially basements.";
+  return (
+    <Section
+      id="rain"
+      title="Heavy rain"
+      source={
+        <>
+          A storm of about 2 inches of rain an hour, at today&apos;s sea level, checked within 30 m (about 100 ft) of
+          the point. Approximate: it shows the street, not your building. Source: NYC Stormwater Flood Maps, moderate
+          scenario.
+        </>
+      }
+    >
+      <div className="max-w-prose">
+          <Verdict tone={v.tone}>{v.headline}</Verdict>
+          <p className="mt-2 text-ink-2">{body}</p>
+          {category !== null && floor === null && (
+            <p className="mt-3 text-ink-2">
+              <strong className="text-ink">Below street level?</strong> This is most dangerous in a basement or cellar.
+              Choose the floor above to see what it means for this unit.
+            </p>
+          )}
+      </div>
+    </Section>
+  );
+}
+
+// Warm scale with no blue, so blue keeps meaning "water".
 const TIER_STYLES: Record<number, string> = {
-  1: "bg-slate-100 text-slate-800 ring-slate-300",
-  2: "bg-yellow-100 text-yellow-900 ring-yellow-300",
-  3: "bg-amber-200 text-amber-950 ring-amber-400",
-  4: "bg-orange-400 text-orange-950 ring-orange-500",
-  5: "bg-red-600 text-white ring-red-700",
+  1: "bg-concrete text-ink",
+  2: "bg-[#fdf0c4] text-ink",
+  3: "bg-[#f6cf7a] text-ink",
+  4: "bg-[#e8893a] text-ink",
+  5: "bg-[#9f2a1c] text-white",
 };
 
-function TierBadge({ tier }: { tier: number | null }) {
-  if (tier === null) {
-    return (
-      <span className="inline-flex rounded-md bg-white px-2 py-1 text-xs text-slate-600 ring-1 ring-slate-200">
-        Not in zone
-      </span>
-    );
-  }
+function Tier({ tier }: { tier: number | null }) {
+  if (tier === null) return <span className="text-sm text-ink-3">Not in zone</span>;
   return (
-    <span
-      className={`inline-flex rounded-md px-2 py-1 text-xs font-semibold ring-1 ${TIER_STYLES[tier] ?? TIER_STYLES[3]}`}
-    >
+    <span className={`inline-block rounded-sm px-1.5 py-0.5 text-sm font-bold ${TIER_STYLES[tier] ?? TIER_STYLES[3]}`}>
       {tierText(tier)}
     </span>
   );
 }
 
-function SectionLabel({ id, children }: { id: string; children: React.ReactNode }) {
+function RecoveryNote({ fshri }: { fshri: number | null }) {
+  if (fshri === null) return null;
   return (
-    <h3 id={id} className="text-sm font-semibold text-slate-600">
-      {children}
-    </h3>
+    <p className="mt-4 max-w-prose text-ink-2">
+      <strong className="text-ink">How hard recovery would be here:</strong> {tierText(fshri).toLowerCase()}, based
+      on income and other census data for the neighborhood, not your household.
+    </p>
   );
 }
 
-function Source({ children }: { children: React.ReactNode }) {
-  return <p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-600">{children}</p>;
-}
-
-function firstExposure(values: [number | null, string][]): string | null {
-  const hit = values.find(([v]) => v !== null);
-  return hit ? hit[1] : null;
-}
-
-const RAIN = {
-  deep: {
-    swatch: FLOOD_COLORS.deep,
-    edge: "border-l-[#0070ff] bg-blue-50/60",
-    title: "Deep flooding (1 ft or more)",
-    body: "In a heavy rainstorm, the city's stormwater model shows deep, connected flooding within about 100 ft of this spot.",
-  },
-  shallow: {
-    swatch: FLOOD_COLORS.nuisance,
-    edge: "border-l-[#73b2ff] bg-white",
-    title: "Shallow flooding (4 in to 1 ft)",
-    body: "In a heavy rainstorm, the city's stormwater model shows shallow street flooding within about 100 ft of this spot.",
-  },
-  none: {
-    swatch: null,
-    edge: "border-l-slate-200 bg-white",
-    title: "No flooding shown here in this storm model",
-    body: "The model shows no street flooding within about 100 ft of this spot. This is not a safety guarantee: heavier rain can flood any part of the city, especially basements.",
-  },
-};
-
-function RainfallSection({ category }: { category: number | null }) {
-  const rain = category === 2 ? RAIN.deep : category === 1 ? RAIN.shallow : RAIN.none;
-  return (
-    <section aria-labelledby="rain-heading" className={`rounded-xl border-l-8 p-5 shadow-sm ring-1 ring-slate-200 ${rain.edge}`}>
-      <SectionLabel id="rain-heading">Heavy rain</SectionLabel>
-      <p className="mt-1 flex items-center gap-2.5 text-2xl font-bold text-slate-900">
-        {rain.swatch && (
-          <span aria-hidden="true" className="h-5 w-5 shrink-0 rounded" style={{ background: rain.swatch }} />
-        )}
-        {rain.title}
-      </p>
-      <p className="mt-2 text-base text-slate-700">{rain.body}</p>
-      {category !== null && (
-        <p className="mt-3 rounded-lg bg-white p-3 text-sm text-slate-800 ring-1 ring-slate-200">
-          <strong className="font-semibold">Basement or cellar?</strong> This flooding is most dangerous for you. Before
-          you sign, ask the landlord if the unit has flooded: NY law (Real Property Law § 231-b) requires leases to
-          disclose past flood damage the landlord knows or reasonably should know about.
-        </p>
-      )}
-      <Source>
-        Approximate: a storm of about 2 inches of rain per hour (2.13 in/hr) at current sea levels, checked within 30 m
-        (about 100 ft). Source: NYC Stormwater Flood Maps, moderate scenario (NYC Open Data 9i7c-xyvv).
-      </Source>
-    </section>
-  );
-}
-
-function CoastalSection({ coastal }: { coastal: RiskResult["coastal"] }) {
-  const surge = firstExposure([
-    [coastal.ss_cur, "now"],
-    [coastal.ss_50s, "from the 2050s"],
-    [coastal.ss_80s, "by the 2080s"],
-  ]);
-  const tidal = firstExposure([
-    [coastal.tid_20s, "in the 2020s"],
-    [coastal.tid_50s, "from the 2050s"],
-    [coastal.tid_80s, "by the 2080s"],
-  ]);
-  const exposed = Boolean(surge || tidal);
-  const scores = [coastal.ss_cur, coastal.ss_50s, coastal.ss_80s, coastal.tid_20s, coastal.tid_50s, coastal.tid_80s];
-  const highest = Math.max(...scores.map((s) => s ?? 0));
-
+export function SeaSection({ coastal }: { coastal: RiskResult["coastal"] }) {
+  const v = seaVerdict(coastal);
+  const { exposed } = coastalExposure(coastal);
   const rows: { name: string; cells: [string, number | null][] }[] = [
-    {
-      name: "Storm surge",
-      cells: [
-        ["Now", coastal.ss_cur],
-        ["2050s", coastal.ss_50s],
-        ["2080s", coastal.ss_80s],
-      ],
-    },
-    {
-      name: "High-tide flooding",
-      cells: [
-        ["2020s", coastal.tid_20s],
-        ["2050s", coastal.tid_50s],
-        ["2080s", coastal.tid_80s],
-      ],
-    },
+    { name: "Storm surge", cells: [["Now", coastal.ss_cur], ["2050s", coastal.ss_50s], ["2080s", coastal.ss_80s]] },
+    { name: "High-tide flooding", cells: [["2020s", coastal.tid_20s], ["2050s", coastal.tid_50s], ["2080s", coastal.tid_80s]] },
   ];
-
   return (
-    <section aria-labelledby="coastal-heading" className="rounded-xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
-      <SectionLabel id="coastal-heading">Coastal flooding (from the sea)</SectionLabel>
+    <Section
+      id="sea"
+      title="Flooding from the sea"
+      source={
+        <>
+          Scores are for the census tract, not your building. Source: NYC Flood Vulnerability Index, based on FEMA
+          preliminary flood maps and the NPCC&apos;s future floodplains.
+        </>
+      }
+    >
+      <Verdict tone={v.tone}>{v.headline}</Verdict>
       {exposed ? (
         <>
-          <p className="mt-1 text-xl font-bold text-slate-900">
-            {coastal.ss_cur !== null || coastal.tid_20s !== null
-              ? "Part of this neighborhood is in a coastal flood zone"
-              : "Part of this neighborhood is expected to be in a coastal flood zone in future decades"}
+          <p className="mt-2 max-w-prose text-ink-2">
+            Storm surge is sea water pushed inland by big storms like Sandy. Scores run from 1 to 5 and also weigh how
+            hard recovery would be, so a low score is not the same as safe.
           </p>
-          <p className="mt-2 flex flex-wrap items-center gap-2 text-sm text-slate-700">
-            Highest score: <TierBadge tier={highest} />
-          </p>
-          <ul className="mt-3 space-y-1 text-sm text-slate-700">
-            <li>
-              <span className="font-medium text-slate-900">Storm surge</span> (sea water pushed in by big storms):{" "}
-              {surge ? `can reach part of this neighborhood ${surge}` : "not in the flood zone, now or later"}
-            </li>
-            <li>
-              <span className="font-medium text-slate-900">High-tide flooding</span>:{" "}
-              {tidal ? `can reach part of this neighborhood ${tidal}` : "not in the flood zone, now or later"}
-            </li>
-          </ul>
-
-          <table className="mt-4 w-full text-left text-sm">
-            <caption className="sr-only">Coastal flood scores by scenario, 1 is lowest and 5 is highest</caption>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.name} className="border-t border-slate-100">
-                  <th scope="row" className="py-2 pr-2 align-top font-medium text-slate-700">
-                    {row.name}
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[22rem] text-left">
+              <caption className="sr-only">Coastal flood scores by scenario, from 1 (lowest) to 5 (highest)</caption>
+              <thead>
+                <tr className="text-sm text-ink-3">
+                  <th scope="col" className="pb-2 pr-3 font-normal">
+                    <span className="sr-only">Type</span>
                   </th>
-                  {row.cells.map(([period, tier]) => (
-                    <td key={period} className="py-2 pr-1 align-top">
-                      <span className="block text-xs text-slate-600">{period}</span>
-                      <TierBadge tier={tier} />
-                    </td>
-                  ))}
+                  <th scope="col" className="pb-2 pr-3 font-normal">Today</th>
+                  <th scope="col" className="pb-2 pr-3 font-normal">2050s</th>
+                  <th scope="col" className="pb-2 font-normal">2080s</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="mt-2 text-xs text-slate-600">
-            Scores combine flood exposure with how hard recovery is: 1 is lowest, 5 is highest. A low score is not the
-            same as safe.
-          </p>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.name} className="border-t border-rule">
+                    <th scope="row" className="py-2.5 pr-3 align-top font-bold">
+                      {row.name}
+                    </th>
+                    {row.cells.map(([period, tier]) => (
+                      <td key={period} className="py-2.5 pr-3 align-top">
+                        <Tier tier={tier} />
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </>
       ) : (
-        <>
-          <p className="mt-1 text-lg font-semibold text-slate-900">No coastal flooding for this area in city data</p>
-          <p className="mt-1 text-sm text-slate-700">
-            Not in the storm-surge or high-tide flood zones, now or in future scenarios. Rain flooding is shown above.
-          </p>
-        </>
+        <p className="mt-2 max-w-prose text-ink-2">Storm surge and high-tide flooding don&apos;t reach this area in any city scenario.</p>
       )}
-
-      <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm text-slate-700">
-        <span className="font-semibold text-slate-900">Recovery difficulty: </span>
-        {coastal.fshri === null ? "not available" : tierText(coastal.fshri)}
-        <span className="mt-0.5 block text-xs text-slate-600">
-          How hard it is to recover after a flood here. 5 is hardest. Based on income and other data for the whole
-          neighborhood, not your household.
-        </span>
-      </div>
-
-      <Source>
-        Scores are for the neighborhood (census tract), not your building. Source: NYC Flood Vulnerability Index (NYC Open
-        Data mrjc-v9pm), based on FEMA preliminary flood maps and NPCC future floodplains.
-      </Source>
-    </section>
-  );
-}
-
-export default function RiskCard({ result }: { result: RiskResult }) {
-  return (
-    <div className="space-y-4">
-      <RainfallSection category={result.rainfall.category} />
-      <CoastalSection coastal={result.coastal} />
-    </div>
+      <RecoveryNote fshri={coastal.fshri} />
+    </Section>
   );
 }

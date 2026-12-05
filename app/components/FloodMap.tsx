@@ -1,8 +1,8 @@
 "use client";
 
 import "leaflet/dist/leaflet.css";
-import { useEffect } from "react";
-import { AttributionControl, CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { useEffect, useState } from "react";
+import { AttributionControl, Circle, CircleMarker, MapContainer, TileLayer, useMap, useMapEvents } from "react-leaflet";
 
 // Official NYC DEP stormwater flood map tiles (moderate flood, current sea levels), published by NYC Emergency Management.
 const FLOOD_TILES =
@@ -15,17 +15,20 @@ const BASEMAP_TILES =
 const START_CENTER: [number, number] = [40.705, -73.79];
 const START_ZOOM = 13;
 const DETAIL_ZOOM = 16;
+// /api/risk checks the rain layer within 30 m of the point; the ring shows exactly that area.
+const CHECK_RADIUS_M = 30;
 
+type Point = { lat: number; lon: number };
 type Props = {
-  point: { lat: number; lon: number } | null;
+  point: Point | null;
   pending: boolean;
   onPick: (lat: number, lon: number) => void;
 };
 
-function ClickToCheck({ onPick }: { onPick: Props["onPick"] }) {
+function ClickToCheck({ onClick }: { onClick: (p: Point) => void }) {
   useMapEvents({
     click(e) {
-      onPick(Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6)));
+      onClick({ lat: Number(e.latlng.lat.toFixed(6)), lon: Number(e.latlng.lng.toFixed(6)) });
     },
   });
   return null;
@@ -40,13 +43,13 @@ function MapAccessibility() {
     el.setAttribute("aria-roledescription", "map");
     el.setAttribute(
       "aria-label",
-      "Flood map. Arrow keys pan, plus and minus zoom. Use the address search to check a place by keyboard.",
+      "Heavy-rain flood map. Arrow keys pan, plus and minus zoom. Use the address search to check a place by keyboard.",
     );
   }, [map]);
   return null;
 }
 
-function FollowPoint({ lat, lon }: { lat: number; lon: number }) {
+function FollowPoint({ lat, lon }: Point) {
   const map = useMap();
   useEffect(() => {
     const zoom = Math.max(map.getZoom(), DETAIL_ZOOM);
@@ -57,39 +60,75 @@ function FollowPoint({ lat, lon }: { lat: number; lon: number }) {
   return null;
 }
 
-export default function FloodMap({ point, pending, onPick }: Props) {
+// A hollow ring the size of the area checked, so the flooding under it stays visible.
+function Ring({ center, dashed }: { center: Point; dashed?: boolean }) {
+  const c: [number, number] = [center.lat, center.lon];
   return (
-    <MapContainer
-      center={START_CENTER}
-      zoom={START_ZOOM}
-      minZoom={12}
-      maxZoom={19}
-      attributionControl={false}
-      className="h-full w-full cursor-crosshair"
-    >
-      <TileLayer url={BASEMAP_TILES} maxNativeZoom={16} attribution="&copy; Esri, HERE, Garmin, OpenStreetMap" />
-      <TileLayer url={FLOOD_TILES} minNativeZoom={13} maxNativeZoom={19} attribution="Flood areas: NYC DEP" />
-      <AttributionControl prefix={false} position="bottomright" />
-      <MapAccessibility />
-      <ClickToCheck onPick={onPick} />
-      {point && (
-        <>
-          <FollowPoint lat={point.lat} lon={point.lon} />
-          {/* A ring, not a filled dot, so the flooding under the point stays visible. */}
-          <CircleMarker
-            center={[point.lat, point.lon]}
-            radius={14}
-            interactive={false}
-            pathOptions={{ color: "#ffffff", weight: 8, fillOpacity: 0 }}
-          />
-          <CircleMarker
-            center={[point.lat, point.lon]}
-            radius={14}
-            interactive={false}
-            pathOptions={{ color: "#0f172a", weight: 4, fillOpacity: 0, dashArray: pending ? "6 5" : undefined }}
-          />
-        </>
+    <>
+      <Circle center={c} radius={CHECK_RADIUS_M} interactive={false} pathOptions={{ color: "#fff", weight: 7, fillOpacity: 0 }} />
+      <Circle
+        center={c}
+        radius={CHECK_RADIUS_M}
+        interactive={false}
+        pathOptions={{ color: "#17201c", weight: 3, fillOpacity: 0, dashArray: dashed ? "6 5" : undefined }}
+      />
+      <CircleMarker center={c} radius={2.5} interactive={false} pathOptions={{ color: "#17201c", weight: 0, fillOpacity: 1 }} />
+    </>
+  );
+}
+
+export default function FloodMap({ point, pending, onPick }: Props) {
+  // On touch screens a tap only proposes a spot, so a stray tap can't replace the result, and
+  // one-finger swipes scroll the page instead of the map. This component renders only in the browser.
+  const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
+  const [proposed, setProposed] = useState<Point | null>(null);
+
+  return (
+    <div className="relative h-full w-full">
+      <MapContainer
+        center={START_CENTER}
+        zoom={START_ZOOM}
+        minZoom={12}
+        maxZoom={19}
+        dragging={!touch}
+        attributionControl={false}
+        className="h-full w-full cursor-crosshair"
+      >
+        <TileLayer url={BASEMAP_TILES} maxNativeZoom={16} attribution="&copy; Esri, HERE, Garmin, OpenStreetMap" />
+        <TileLayer url={FLOOD_TILES} minNativeZoom={13} maxNativeZoom={19} attribution="Flood areas: NYC DEP" />
+        <AttributionControl prefix={false} position="bottomright" />
+        <MapAccessibility />
+        <ClickToCheck onClick={(p) => (touch ? setProposed(p) : onPick(p.lat, p.lon))} />
+        {point && (
+          <>
+            <FollowPoint lat={point.lat} lon={point.lon} />
+            <Ring center={point} dashed={pending} />
+          </>
+        )}
+        {proposed && <Ring center={proposed} dashed />}
+      </MapContainer>
+
+      {proposed && (
+        <div className="absolute inset-x-3 bottom-8 z-[1000] flex gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              onPick(proposed.lat, proposed.lon);
+              setProposed(null);
+            }}
+            className="flex-1 rounded-md bg-ink px-4 py-3 font-bold text-white"
+          >
+            Check this spot
+          </button>
+          <button
+            type="button"
+            onClick={() => setProposed(null)}
+            className="rounded-md border-2 border-ink bg-white px-4 py-3 font-bold text-ink"
+          >
+            Cancel
+          </button>
+        </div>
       )}
-    </MapContainer>
+    </div>
   );
 }

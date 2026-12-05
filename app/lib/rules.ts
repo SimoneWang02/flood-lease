@@ -39,8 +39,23 @@ export function riskLevel(risk: RiskResult | null): RiskLevel {
   return "low";
 }
 
-const MULTIPLIER: Record<RiskLevel, number> = { low: 1, moderate: 2, high: 4 };
-const BASE_PREMIUM_ANNUAL = 100;
+// One plain sentence on why riskLevel() chose its level. Keep the branches in riskLevel()'s order.
+export function riskReason(risk: RiskResult | null): string {
+  if (!risk) return "There is no city flood data for this spot.";
+  const tiers = coastalTiers(risk);
+  const rain = risk.rainfall.category;
+  if (rain === 2) return "The city's stormwater model shows deep flooding (1 ft or more) near this spot in heavy rain.";
+  if (tiers.some((t) => t >= 4))
+    return "The city's coastal flood index puts this area in a high storm-surge or high-tide tier, now or in a future scenario.";
+  if (rain === 1) return "The city's stormwater model shows shallow street flooding (4 in to 1 ft) near this spot in heavy rain.";
+  if (tiers.length > 0)
+    return "The city's coastal flood index shows some storm-surge or high-tide exposure here, now or in a future scenario.";
+  return "Neither the city's stormwater model nor its coastal flood index shows flooding here.";
+}
+
+// NFIP contents-only policies are advertised from about $100 a year; the multipliers are our own rough estimate.
+export const MULTIPLIER: Record<RiskLevel, number> = { low: 1, moderate: 2, high: 4 };
+export const BASE_PREMIUM_ANNUAL = 100;
 
 export function trueCost(rent: number | null, floor: Floor | null, risk: RiskResult | null): TrueCost {
   if (isBasement(floor)) return { kind: "uninsurable" };
@@ -76,13 +91,18 @@ export function leadTone(material: string | null | undefined): LeadTone {
 const DENIES_FLOODPLAIN =
   /\bnot\s+(?:(?:located|situated|within|in)\s+)+(?:an?\s+|the\s+|any\s+)?[\w\s-]{0,40}?(?:flood\s*plain|flood\s+zone|flood\s+hazard\s+area)/i;
 
-export function leaseContradicts(lease: LeaseAudit | null, risk: RiskResult | null): boolean {
-  if (!lease || !risk) return false;
+// The lease's own words denying floodplain status, if any.
+export function floodplainDenial(lease: LeaseAudit | null): string | null {
+  if (!lease) return null;
   const items = lease.items;
   const quotes = [items["1a_fema_floodplain"], items["1b_sfha_100yr"], items["1c_moderate_risk_500yr"]].map(
     (item) => item?.quote ?? "",
   );
-  const claimsNotInFloodplain = quotes.some((q) => DENIES_FLOODPLAIN.test(q));
+  return quotes.find((q) => DENIES_FLOODPLAIN.test(q)) ?? null;
+}
+
+export function leaseContradicts(lease: LeaseAudit | null, risk: RiskResult | null): boolean {
+  if (!lease || !risk) return false;
   const dataShowsRisk = coastalTiers(risk).length > 0 || risk.rainfall.category !== null;
-  return claimsNotInFloodplain && dataShowsRisk;
+  return floodplainDenial(lease) !== null && dataShowsRisk;
 }

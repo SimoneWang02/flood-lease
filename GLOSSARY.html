@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloodLease Field Guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday learning: a patient tutor for a teammate who is new to the project
+   IDEA the legend sheet of the city's flood map: keyed symbols, DEP water blues, a magenta route line
+   PICTURE a working simulator: switches on the left, the app's results page redrawn live on the right, with the request route above it
+   COLOUR land #fbfbf2, sea #bfe3ee bands, ink #13242e, DEP flood blues, contour brown labels, magenta for rules and routes
+   TYPE Overpass 800 for titles, Overpass for text
+   LAYOUT laptop: sea band title, then sticky controls beside the live preview; phone: title, controls under a sticky summary bar, preview, rules, glossary */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#e4edf1);--ink2:light-dark(#475861,#a9bac2);--sea:light-dark(#bfe3ee,#123240);--card:light-dark(#ffffff,#132a35);--rule:light-dark(#d6d9cc,#29434f);--brown:light-dark(#a8551b,#e39a63);--mag:light-dark(#c40f72,#ff6cb8);--shallow:#73b2ff;--deep:#0070ff;--alarm:light-dark(#b3261e,#ff8f86);--alarmbg:light-dark(#fdecea,#3a1a1a);--warn:light-dark(#8a5300,#f5b65a);--warnbg:light-dark(#fff4dc,#3a2c10);--ok:light-dark(#1d6b40,#7bd8a2);--okbg:light-dark(#e6f5ec,#123a26)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Overpass,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4{font-family:Overpass,system-ui,sans-serif;font-weight:800;letter-spacing:-.02em;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px);text-wrap:balance}
+h2{font-size:clamp(26px,3.4vw,34px);text-wrap:balance}
+h3{font-size:19px;letter-spacing:-.01em;line-height:1.2}
+a{color:inherit}
+code{font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere;background:color-mix(in srgb,var(--sea) 55%,transparent);padding:1px 5px;border-radius:4px}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--sea)}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:24px;align-items:end}
+@media(min-width:900px){.hgrid{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}}
+.legend{background:var(--bg);border-radius:14px;padding:16px 18px;font-size:15px}
+.legend h2{font-size:18px;letter-spacing:-.01em;margin-bottom:8px}
+.legend ol{margin:0;padding-left:20px}
+.legend li{margin:6px 0}
+.legend .k{font-weight:800}
+.top p.lede{font-size:18px;max-width:62ch;margin:14px 0 0}
+.top p.small{font-size:14px;color:var(--ink2);margin:8px 0 0;max-width:70ch}
+nav.jump{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+nav.jump a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:999px;background:var(--bg);text-decoration:none;font-weight:600;border:1px solid color-mix(in srgb,var(--ink) 25%,transparent)}
+nav.jump a:hover{border-color:var(--ink)}
+nav.jump a:focus-visible,.seg input:focus-visible+label,button:focus-visible,input[type=search]:focus-visible,input[type=number]:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+.sim{display:grid;grid-template-columns:minmax(0,1fr);gap:24px}
+@media(min-width:960px){.sim{grid-template-columns:minmax(0,400px) minmax(0,1fr)}.controls{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto;align-self:start}}
+.controls{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:18px}
+.side{margin:0 0 18px}
+.side>h3{color:var(--brown);font-size:16px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+.side>h3 i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.grp{border:0;padding:0;margin:0 0 12px}
+.grp legend{font-weight:600;font-size:14px;margin-bottom:6px;padding:0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg input{position:absolute;opacity:0;width:1px;height:1px}
+.seg label{display:inline-flex;align-items:center;min-height:44px;padding:6px 12px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);cursor:pointer;font-size:15px;line-height:1.2}
+.seg label:hover{border-color:var(--ink2)}
+.seg input:checked+label{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{background:var(--sea)}
+.rent{display:flex;gap:8px;align-items:center}
+.rent input{font:inherit;font-size:16px;width:9em;min-height:44px;padding:8px 10px;border:1px solid var(--ink2);border-radius:8px;background:var(--bg);color:var(--ink)}
+.hint{font-size:13px;color:var(--ink2);margin:4px 0 0}
+.mini{display:none}
+@media(max-width:959px){.mini{display:flex;flex-wrap:wrap;gap:4px 14px;position:sticky;top:0;z-index:5;background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:10px;font-size:14px;margin-bottom:14px}}
+.route{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:14px 16px;margin-bottom:18px}
+.route h3{font-size:16px;margin-bottom:10px}
+.lane{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 0;border-top:1px dashed var(--rule)}
+.lane:first-of-type{border-top:0}
+.node{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:14px;border:2px solid var(--rule);color:var(--ink2);white-space:nowrap}
+.node.pill{border-radius:6px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
+.node.on{border-color:var(--mag);color:var(--ink);background:color-mix(in srgb,var(--mag) 10%,transparent)}
+.node.saved{border-color:var(--warn);border-style:dashed;color:var(--ink);background:var(--warnbg)}
+.node.fail{border-color:var(--alarm);color:var(--alarm);background:var(--alarmbg);text-decoration:line-through}
+.node.fail.keep{text-decoration:none}
+.arrow{color:var(--mag);font-weight:800}
+.lane .note{font-size:13px;color:var(--ink2);flex-basis:100%}
+.key{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:8px;font-size:13px;color:var(--ink2)}
+.key .node{font-size:12px;padding:1px 8px}
+.mock{background:color-mix(in srgb,var(--sea) 35%,var(--bg));border:1px solid var(--rule);border-radius:14px;padding:16px}
+.mock>.where{margin-bottom:12px}
+.where p{margin:0;font-size:14px;color:var(--ink2)}
+.where h3{font-size:20px;margin:2px 0 6px}
+.src{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--card);border:1px solid var(--rule)}
+.src i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.stack{display:grid;gap:12px}
+.mc{background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:14px 16px}
+.mc h4{font-size:14px;color:var(--ink2);font-weight:600;letter-spacing:0;margin-bottom:4px}
+.mc .big{font-size:21px;font-weight:800;line-height:1.2;margin:2px 0 6px}
+.mc p{margin:6px 0}
+.mc .why{border-top:1px dashed var(--rule);margin-top:10px;padding-top:8px;font-size:13px;color:var(--mag)}
+.mc .why b{font-weight:800;margin-right:4px}
+.mc.banner{background:#b3261e;color:#fff;border-color:#b3261e}
+.mc.banner h4{color:#ffe1de}
+.mc.banner .why{color:#ffd7e9;border-color:#e57a74}
+.mc.err{background:var(--alarmbg);border-color:var(--alarm)}
+.mc.edge{border-left:8px solid var(--rule)}
+.fakebtn{display:inline-block;padding:6px 12px;border-radius:8px;border:1px solid var(--ink2);font-size:14px;font-weight:600;margin-top:4px}
+.fakebtn.primary{background:#1d4ed8;color:#fff;border-color:#1d4ed8}
+.sw{display:inline-block;width:16px;height:16px;border-radius:3px;vertical-align:-2px;margin-right:6px}
+.tb{display:inline-block;padding:1px 7px;border-radius:5px;font-size:12px;font-weight:600;border:1px solid;white-space:nowrap}
+.t0{background:var(--card);color:var(--ink2);border-color:var(--rule);font-weight:400}
+.t1{background:#f1f5f9;color:#1e293b;border-color:#cbd5e1}
+.t2{background:#fef9c3;color:#713f12;border-color:#fde047}
+.t3{background:#fde68a;color:#451a03;border-color:#fbbf24}
+.t4{background:#fb923c;color:#431407;border-color:#f97316}
+.t5{background:#dc2626;color:#fff;border-color:#b91c1c}
+.tiers{display:grid;grid-template-columns:auto repeat(3,minmax(0,auto));gap:4px 8px;align-items:center;font-size:13px;margin-top:6px;justify-content:start}
+.st{display:inline-flex;gap:4px;align-items:center;font-size:12px;font-weight:600;padding:2px 8px;border-radius:5px;white-space:nowrap;border:1px solid}
+.st.d{background:var(--okbg);color:var(--ok)}
+.st.m{background:var(--alarmbg);color:var(--alarm)}
+.st.u{background:var(--warnbg);color:var(--warn)}
+.items{list-style:none;margin:8px 0 0;padding:0}
+.items li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:10px;padding:6px 0;border-top:1px solid var(--rule);font-size:14px}
+.items q{display:block;font-size:13px;font-style:italic;color:var(--ink2);margin-top:2px}
+.flag{border-left:8px solid var(--alarm);background:var(--alarmbg);color:var(--alarm);font-weight:800;padding:8px 10px;border-radius:6px}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--rule);font-size:15px}
+.row b{white-space:nowrap}
+pre.mail{white-space:pre-wrap;font:14px/1.5 Overpass,system-ui,sans-serif;background:var(--bg);border:1px solid var(--rule);border-radius:8px;padding:10px 12px;margin:8px 0 0;max-height:300px;overflow:auto}
+.note2{font-size:13px;color:var(--ink2)}
+.flowband{background:var(--card);border-block:1px solid var(--rule)}
+.lanes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:22px}
+.lh{font-weight:800;padding:10px 12px;border-radius:10px 10px 0 0;font-size:15px}
+.lh.b{background:var(--sea)}
+.lh.s{background:color-mix(in srgb,var(--mag) 16%,var(--bg))}
+.lh.o{background:color-mix(in srgb,var(--brown) 18%,var(--bg))}
+.step{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;background:var(--bg);font-size:15px}
+.step b.n{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ink);color:var(--bg);font-size:13px;margin-right:6px}
+.step .tag{display:none}
+@media(max-width:700px){.lanes{grid-template-columns:minmax(0,1fr)}.lh{display:none}.step{grid-column:1!important;grid-row:auto!important}.step .tag{display:inline;font-size:12px;font-weight:600;color:var(--brown);margin-left:4px}}
+.files{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:16px;margin-top:22px}
+.files ul{margin:6px 0 0;padding-left:18px;font-size:15px}
+.files li{margin:3px 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,30em),1fr));gap:28px 36px;margin-top:22px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+thead th{font-size:14px;color:var(--brown);border-bottom:2px solid var(--ink)}
+caption{text-align:left;font-weight:800;font-size:18px;padding-bottom:8px}
+td .lv{font-weight:800}
+td small{display:block;color:var(--ink2);font-size:13px;white-space:nowrap}
+.tblnote{font-size:14px;color:var(--ink2);margin:8px 0 0}
+.words{background:var(--sea)}
+.gtools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 8px}
+.gtools input[type=search]{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1px solid var(--ink2);border-radius:8px;background:var(--bg);color:var(--ink);flex:1 1 16em;max-width:28em}
+.count{font-size:14px;color:var(--ink2)}
+.gl{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,22em),1fr));gap:10px;margin-top:14px}
+.gl article{background:var(--bg);border-radius:10px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--ink) 12%,transparent)}
+.gl h3{font-size:18px}
+.gl .g{font-size:12px;font-weight:600;color:var(--brown);margin:2px 0 6px}
+.gl p{margin:0;font-size:15px}
+.gl p.in{margin-top:6px;font-size:14px;color:var(--ink2)}
+.gl p.in b{color:var(--ink)}
+.empty{padding:14px;font-size:15px}
+footer{font-size:14px;color:var(--ink2)}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.items li{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:no-preference){.mc{transition:background-color .25s,border-color .25s}}
+</style>
+</head>
+<body>
+
+<header class="band top">
+  <div class="wrap">
+    <div class="hgrid"><div>
+    <h1>FloodLease field guide</h1>
+    <p class="lede">Every word used in this project, every option the app can meet, and what each choice changes on screen. Flip the switches below and the results page redraws itself, with the rule that caused each change.</p>
+    <p class="small">Built from the code as it is today (Dec 5, 2026): <code>app/lib/rules.ts</code>, the three API routes and the result cards. The leases, rents and floors in the presets are made-up samples; the flood and lead values come from the app's saved demo files.</p>
+    <nav class="jump" aria-label="Sections">
+      <a href="#try">Try every combination</a>
+      <a href="#flow">Front end vs back end</a>
+      <a href="#rules">All the rules, as tables</a>
+      <a href="#words">Glossary A to Z</a>
+    </nav>
+    </div>
+    <aside class="legend" aria-labelledby="oneline-h">
+      <h2 id="oneline-h">The whole app in three moves</h2>
+      <ol>
+        <li><span class="k">Address</span> (typed or a map click) → flood risk from rain and sea, plus lead pipes. <code>/api/risk</code></li>
+        <li><span class="k">Lease photo</span>, optional → a ✓ ✗ ? checklist of the 5 flood items the law requires. <code>/api/lease</code></li>
+        <li><span class="k">Button</span> → a polite email asking the landlord for what's missing. <code>/api/actions</code></li>
+      </ol>
+      <p class="hint" style="margin-top:8px">Floor and rent only matter in the browser: they change the red banner and the price. The email route receives them but ignores them.</p>
+    </aside>
+    </div>
+  </div>
+</header>
+
+<section class="band" id="try" aria-labelledby="try-h">
+  <div class="wrap">
+    <h2 id="try-h">Try every combination</h2>
+    <p class="note2" style="margin:8px 0 20px;max-width:70ch;font-size:15px">The switches set what the person types, what the city's data says, and whether the servers are working. The results page FloodLease would draw updates beside them (below them on a phone). The pink "Rule" line under each card tells you why it looks that way.</p>
+    <div class="sim">
+      <form class="controls" id="ctl" aria-label="Simulator switches">
+        <div class="mini" id="mini" aria-live="polite"></div>
+        <div class="side">
+          <h3>Start from a demo address</h3>
+          <div class="presets" id="presets"></div>
+          <p class="hint">These are the three addresses with saved copies in <code>data/fallback/</code>.</p>
+        </div>
+        <div id="groups"></div>
+      </form>
+      <div>
+        <div class="route" aria-labelledby="route-h">
+          <h3 id="route-h">Which requests run (and what they reach)</h3>
+          <div id="route"></div>
+          <div class="key"><span class="node on">used, live</span><span class="node saved">saved copy instead</span><span class="node fail keep">failed</span><span class="node">not used</span></div>
+        </div>
+        <div class="mock" id="mock"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band flowband" id="flow" aria-labelledby="flow-h">
+  <div class="wrap">
+    <h2 id="flow-h">Front end vs back end: one search, step by step</h2>
+    <p style="max-width:70ch;margin:10px 0 0">The <b>front end</b> is everything that runs inside the person's browser: the page, the cards, the map and the flood-risk maths. The <b>back end</b> is code that runs on the server, where secrets like the Claude API key live and where the city's data is fetched. Outside services are other people's servers that ours calls.</p>
+    <div class="lanes" id="lanes">
+      <div class="lh b" style="grid-column:1;grid-row:1">Your browser (front end)</div>
+      <div class="lh s" style="grid-column:2;grid-row:1">Our server (back end)</div>
+      <div class="lh o" style="grid-column:3;grid-row:1">Outside services</div>
+    </div>
+    <div class="files">
+      <div><h3>Front-end files</h3><ul>
+        <li><code>app/page.tsx</code>: the one page; holds what the person typed and the latest result</li>
+        <li><code>app/components/*.tsx</code>: one file per card (RiskCard, LeadCard, TrueCostCard…)</li>
+        <li><code>app/lib/rules.ts</code>: risk level, insurance estimate, basement flag, lease cross-check. No AI.</li>
+        <li><code>app/lib/image.ts</code>: shrinks the lease photo before upload</li>
+        <li><code>app/lib/useLeaseAudit.ts</code>: sends the photo and remembers the answer</li>
+        <li><code>app/globals.css</code>, <code>app/layout.tsx</code>: styling and the page shell</li>
+      </ul></div>
+      <div><h3>Back-end files</h3><ul>
+        <li><code>app/api/risk/route.ts</code>: address or map point → flood + lead data</li>
+        <li><code>app/api/lease/route.ts</code>: lease photo → Claude Sonnet 5.5 → checklist</li>
+        <li><code>app/api/actions/route.ts</code>: facts → Claude Haiku 5.5 email, or a template</li>
+        <li><code>data/fallback/*.json</code>: saved answers for demo addresses and a sample lease</li>
+        <li><code>.env</code>: the API key and the force-fallback switch (never sent to browsers)</li>
+      </ul></div>
+      <div><h3>Shared by both sides</h3><ul>
+        <li><code>app/lib/risk.ts</code>: the shape of a risk result, tier names, map colours</li>
+        <li><code>app/lib/lease.ts</code>: the five § 231-b items, their plain names and the JSON schema Claude must follow</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="rules" aria-labelledby="rules-h">
+  <div class="wrap">
+    <h2 id="rules-h">All the rules, as tables</h2>
+    <p style="max-width:70ch;margin:10px 0 0">These cover every combination the app can meet. The first two tables are computed on this page from the same rules as <code>app/lib/rules.ts</code>.</p>
+    <div class="two">
+      <div class="scroll"><table id="tA"></table><p class="tblnote">Coastal tiers are the six storm-surge and high-tide scores. The recovery score (FSHRI) is never used here. Price = $100 × multiplier per year, then ÷ 12. An estimate, never a quote.</p></div>
+      <div class="scroll"><table id="tB"></table><p class="tblnote">"Not chosen" counts as not-basement, so it gets a price. The coastal result never triggers the red banner, only rain does. Whenever rain is shallow or deep, the rain card also shows a "Basement or cellar?" tip, whatever floor was picked.</p></div>
+      <div class="scroll"><table>
+        <caption>Lease checklist: the headline</caption>
+        <thead><tr><th>If the five items contain…</th><th>Headline shown</th></tr></thead>
+        <tbody>
+          <tr><td>At least one "Missing"</td><td>"N of 5 required disclosures missing" (plus "Plus N unclear. Retake the photo…" if some are also unclear)</td></tr>
+          <tr><td>No "Missing" but some "Unclear"</td><td>"N of 5 required disclosures unclear"</td></tr>
+          <tr><td>All five "Disclosed"</td><td>"All 5 required disclosures found"</td></tr>
+          <tr><td>Lease says "not in a floodplain / flood zone / flood hazard area" in items 1a–1c, and city data shows any coastal tier or any rain flooding</td><td>Red warning on top: "Data suggests risk your lease doesn't mention."</td></tr>
+          <tr><td>No photo uploaded</td><td>The checklist card is hidden. The email then asks for all 5 items.</td></tr>
+        </tbody></table></div>
+      <div class="scroll"><table>
+        <caption>Lead card: colour by pipe material</caption>
+        <thead><tr><th>City record says</th><th>Card</th><th>Extra advice</th></tr></thead>
+        <tbody>
+          <tr><td>Lead</td><td>Red: "Lead service line on record"</td><td>Filter + run cold water</td></tr>
+          <tr><td>Galvanized Service Line Requiring Replacement</td><td>Red: "Galvanized line that needs replacement"</td><td>Filter + run cold water</td></tr>
+          <tr><td>Unknown - Lead Status Unknown</td><td>Amber: "Lead status unknown"</td><td>Filter + run cold water</td></tr>
+          <tr><td>Non-Lead</td><td>Green: "Not lead"</td><td>None</td></tr>
+          <tr><td>Non-Applicable</td><td>Grey: "No service line on record"</td><td>None</td></tr>
+          <tr><td>No row for this lot</td><td>Grey: "No record for this lot"</td><td>None</td></tr>
+        </tbody></table><p class="tblnote">Every lead card links to the city's free test kit (or 311).</p></div>
+      <div class="scroll"><table>
+        <caption>When something goes wrong: flood lookup</caption>
+        <thead><tr><th>Situation</th><th>Server answers</th><th>The person sees</th></tr></thead>
+        <tbody>
+          <tr><td>Empty address, over 200 characters, or a map click outside NYC</td><td>400</td><td>The reason, e.g. "That point is outside New York City"</td></tr>
+          <tr><td>City services fail or take over 5 s, and a saved copy exists for this typed address</td><td>200, source "fallback"</td><td>Normal results with an amber dot: "Saved data (offline copy)"</td></tr>
+          <tr><td>City services fail, no saved copy (always the case for map clicks)</td><td>502</td><td>"We couldn't reach the city's flood data just now."</td></tr>
+          <tr><td>GeoSearch finds no such address</td><td>404</td><td>"We couldn't find that address…"</td></tr>
+          <tr><td>The browser has no internet</td><td>(no answer)</td><td>"No connection. Check your internet and try again."</td></tr>
+          <tr><td><code>FLOODLEASE_FORCE_FALLBACK=1</code> in <code>.env</code></td><td>Skips live calls</td><td>Saved copies only; other addresses and map clicks get the 502 message</td></tr>
+        </tbody></table><p class="tblnote">A dropped connection or a 502/503 from a city service is retried once before giving up.</p></div>
+      <div class="scroll"><table>
+        <caption>When something goes wrong: lease photo and email</caption>
+        <thead><tr><th>Situation</th><th>The person sees</th></tr></thead>
+        <tbody>
+          <tr><td>Not JPEG, PNG, WebP or GIF (e.g. an iPhone HEIC the browser can't shrink)</td><td>"Use a JPEG, PNG, WebP or GIF image."</td></tr>
+          <tr><td>Image over 5 MB after shrinking</td><td>"Image is too large. The limit is 5 MB."</td></tr>
+          <tr><td>Claude takes over 30 s</td><td>"The lease check took too long. Try again."</td></tr>
+          <tr><td>Claude fails (bad key, outage, odd answer)</td><td>"Couldn't check the lease right now. Try again."</td></tr>
+          <tr><td>Force fallback is on</td><td>Any photo returns the sample lease, labelled "Sample result"</td></tr>
+          <tr><td>Email: Claude Haiku fails or force fallback is on</td><td>The built-in template email, labelled "Template". The email never fails outright.</td></tr>
+        </tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<section class="band words" id="words" aria-labelledby="words-h">
+  <div class="wrap">
+    <h2 id="words-h">Glossary A to Z</h2>
+    <div class="gtools">
+      <label for="q" class="count" style="flex-basis:100%">Search a word, or filter by topic</label>
+      <input type="search" id="q" placeholder="e.g. tier, BBL, fallback, 404" autocomplete="off">
+      <span class="count" id="gcount"></span>
+    </div>
+    <div class="seg" id="gfilter" role="radiogroup" aria-label="Topic"></div>
+    <div class="gl" id="gl"></div>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">FloodLease is not legal advice, and neither is this guide. Results describe the area near a location, not a specific building.</div></footer>
+
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const usd = n => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(Math.round(n));
+
+/* ---------- data, mirrored from the app ---------- */
+const TIER = {1:"Very low",2:"Low",3:"Moderate",4:"High",5:"Very high"};
+const tierText = t => `${TIER[t] ?? "Score"} (${t} of 5)`;
+const COAST = {
+  none:{ss_cur:null,ss_50s:null,ss_80s:null,tid_20s:null,tid_50s:null,tid_80s:null},
+  future:{ss_cur:null,ss_50s:2,ss_80s:3,tid_20s:null,tid_50s:null,tid_80s:2},
+  now:{ss_cur:2,ss_50s:2,ss_80s:2,tid_20s:null,tid_50s:null,tid_80s:2},
+  high:{ss_cur:4,ss_50s:4,ss_80s:5,tid_20s:3,tid_50s:4,tid_80s:5}
+};
+const ITEMS = [
+  ["1a_fema_floodplain","Whether the unit is in a FEMA floodplain"],
+  ["1b_sfha_100yr","Whether it is in a Special Flood Hazard Area (100-year floodplain)"],
+  ["1c_moderate_risk_500yr","Whether it is in a Moderate Risk Flood Hazard Area (500-year floodplain)"],
+  ["1d_prior_flood_damage","Past flood damage the landlord knows or reasonably should know about"],
+  ["2_renter_flood_insurance_notice","Notice that renters can buy flood insurance (FEMA's NFIP)"]
+];
+const LL = "Maple Court Realty LLC";
+const LEASES = {
+  sample:{rider:true,conf:.95,items:[["disclosed","The Premises are not located in a FEMA-designated floodplain."],["disclosed","The Premises are not located in a Special Flood Hazard Area (100-year floodplain)."],["missing",""],["missing",""],["missing",""]]},
+  full:{rider:true,conf:.9,items:[["disclosed","The Premises are located in a FEMA-designated floodplain."],["disclosed","The Premises are located in a Special Flood Hazard Area (100-year floodplain)."],["disclosed","The Premises are located in a Moderate Risk Flood Hazard Area (500-year floodplain)."],["disclosed","The basement of the Premises flooded in September 2021."],["disclosed","Flood insurance is available to renters through FEMA's National Flood Insurance Program."]]},
+  partial:{rider:true,conf:.55,items:[["disclosed","The Premises are not located in a FEMA-designated floodplain."],["unclear","The Premises are not located in a Special Fl"],["unclear",""],["missing",""],["disclosed","Renters may obtain flood insurance through FEMA's National Flood Insurance Program."]]},
+  blurry:{rider:true,conf:.2,items:[["unclear",""],["unclear",""],["unclear",""],["unclear",""],["unclear",""]]}
+};
+const DENIES = /\bnot\s+(?:(?:located|situated|within|in)\s+)+(?:an?\s+|the\s+|any\s+)?[\w\s-]{0,40}?(?:flood\s*plain|flood\s+zone|flood\s+hazard\s+area)/i;
+const PRESETS = [
+  {name:"Hollis basement",label:"90-20 183 STREET, Hollis, NY, USA",bbl:"4099040027",v:{search:"typed",floor:"basement",lease:"sample",rain:"2",coast:"none",fshri:"5",lead:"Lead",server:"live",claude:"ok"},rent:1800},
+  {name:"120 Broadway",label:"120 B'WAY, New York, NY, USA",bbl:"1000477501",v:{search:"typed",floor:"upper",lease:"none",rain:"0",coast:"now",fshri:"1",lead:"Non-Lead",server:"live",claude:"ok"},rent:3200},
+  {name:"Forest Hills",label:"110-11 QUEENS BOULEVARD, Forest Hills, NY, USA",bbl:"4022370001",v:{search:"typed",floor:"ground",lease:"full",rain:"0",coast:"none",fshri:"3",lead:"Non-Lead",server:"live",claude:"ok"},rent:2400}
+];
+const GROUPS = [
+  {side:"You enter (front end)",dot:"var(--sea)",items:[
+    {k:"search",label:"How you search",opts:[["typed","Type an address"],["map","Click the map"]]},
+    {k:"floor",label:"Unit floor",opts:[["none","Not chosen"],["basement","Basement"],["cellar","Cellar"],["ground","Ground floor"],["upper","Upper floor"]]},
+    {k:"rent",label:"Monthly rent ($)"},
+    {k:"lease",label:"Lease photo",opts:[["none","No photo"],["sample","Sample: 3 missing"],["full","All 5 disclosed"],["partial","Partly blurry"],["blurry","Too blurry"],["badtype","Wrong file type"]]}
+  ]},
+  {side:"City data says (back end gets it)",dot:"var(--deep)",items:[
+    {k:"rain",label:"Heavy rain (stormwater map)",opts:[["0","None"],["1","Shallow (1)"],["2","Deep (2)"]]},
+    {k:"coast",label:"Coastal (flood vulnerability index)",opts:[["none","Not in zone"],["future","Future only"],["now","Now, low tier"],["high","High tier 4–5"]]},
+    {k:"fshri",label:"Recovery difficulty (FSHRI)",opts:[["1","1"],["2","2"],["3","3"],["4","4"],["5","5"]]},
+    {k:"lead",label:"Lead service line record",opts:[["Lead","Lead"],["Galvanized Service Line Requiring Replacement","Galvanized"],["Unknown - Lead Status Unknown","Unknown"],["Non-Lead","Not lead"],["Non-Applicable","Non-applicable"],["none","No record"]]}
+  ]},
+  {side:"Server conditions",dot:"var(--mag)",items:[
+    {k:"server",label:"City data services",opts:[["live","Working"],["saved","Down, saved copy exists"],["nosaved","Down, no saved copy"],["notfound","Address not found"],["offline","Your internet is off"],["force","Force fallback = 1"]]},
+    {k:"claude",label:"Claude API",opts:[["ok","Working"],["fail","Failing"]]}
+  ]}
+];
+
+/* ---------- build the controls ---------- */
+const groupsEl = document.getElementById("groups");
+groupsEl.innerHTML = GROUPS.map(g => `<div class="side"><h3><i style="background:${g.dot}"></i>${esc(g.side)}</h3>${g.items.map(it => it.k === "rent"
+  ? `<div class="grp"><label for="rent" style="font-weight:600;font-size:14px;display:block;margin-bottom:6px">${it.label}</label><div class="rent"><input type="number" id="rent" min="0" step="any" inputmode="decimal" placeholder="e.g. 2400"><button type="button" id="norent">Clear</button></div><p class="hint">Leave empty to see the "Add your monthly rent" state.</p></div>`
+  : `<fieldset class="grp"><legend>${esc(it.label)}</legend><div class="seg">${it.opts.map(([v,l]) => `<input type="radio" name="${it.k}" id="${it.k}-${esc(v).replace(/[^A-Za-z0-9]/g,"")}" value="${esc(v)}"><label for="${it.k}-${esc(v).replace(/[^A-Za-z0-9]/g,"")}">${esc(l)}</label>`).join("")}</div></fieldset>`).join("")}</div>`).join("");
+document.getElementById("presets").innerHTML = PRESETS.map((p,i) => `<button type="button" data-p="${i}">${esc(p.name)}</button>`).join("");
+
+const form = document.getElementById("ctl");
+const rentEl = document.getElementById("rent");
+let place = PRESETS[0];
+function setRadio(k, v){ const el = form.querySelector(`input[name="${k}"][value="${CSS.escape(v)}"]`); if (el) el.checked = true; }
+function applyPreset(i){ place = PRESETS[i]; for (const [k,v] of Object.entries(place.v)) setRadio(k, v); rentEl.value = place.rent; render(); }
+const val = k => form.querySelector(`input[name="${k}"]:checked`)?.value;
+
+/* ---------- the rules (same as app/lib/rules.ts) ---------- */
+const tiersOf = c => [c.ss_cur,c.ss_50s,c.ss_80s,c.tid_20s,c.tid_50s,c.tid_80s].filter(t => t !== null);
+function riskLevel(rain, c){ const t = tiersOf(c); if (rain === 2 || t.some(x => x >= 4)) return "high"; if (rain === 1 || t.length) return "moderate"; return "low"; }
+function riskReason(rain, c){ const t = tiersOf(c);
+  if (rain === 2) return "The city's stormwater model shows deep flooding (1 ft or more) near this spot in heavy rain.";
+  if (t.some(x => x >= 4)) return "The city's coastal flood index puts this area in a high storm-surge or high-tide tier, now or in a future scenario.";
+  if (rain === 1) return "The city's stormwater model shows shallow street flooding (4 in to 1 ft) near this spot in heavy rain.";
+  if (t.length) return "The city's coastal flood index shows some storm-surge or high-tide exposure here, now or in a future scenario.";
+  return "Neither the city's stormwater model nor its coastal flood index shows flooding here."; }
+const MULT = {low:1,moderate:2,high:4};
+const isBase = f => f === "basement" || f === "cellar";
+const tb = t => t === null ? `<span class="tb t0">Not in zone</span>` : `<span class="tb t${t}">${tierText(t)}</span>`;
+function pretty(label){ return label.replace(/,\s*USA$/,"").split(" ").map(w => { const c = w.endsWith(",") ? "," : ""; const core = c ? w.slice(0,-1) : w; return /^[A-Z0-9'.-]+$/.test(core) && /[A-Z]{2}/.test(core) && core !== "NY" ? core[0] + core.slice(1).toLowerCase() + c : w; }).join(" "); }
+
+/* ---------- render the simulator ---------- */
+function node(text, state, pill){ return `<span class="node${pill ? " pill" : ""}${state ? " " + state : ""}">${esc(text)}</span>`; }
+const AR = `<span class="arrow" aria-hidden="true">→</span>`;
+
+function render(){
+  const s = {search:val("search"),floor:val("floor"),lease:val("lease"),rain:Number(val("rain")),coast:COAST[val("coast")],fshri:Number(val("fshri")),lead:val("lead"),server:val("server"),claude:val("claude")};
+  const rentRaw = rentEl.value.trim(); const rentN = Number(rentRaw);
+  const rent = rentRaw === "" || !Number.isFinite(rentN) || rentN < 0 ? null : rentN;
+  const map = s.search === "map";
+
+  // 1. Flood lookup outcome
+  let res = null, source = null, err = null, code = 200;
+  if (s.server === "offline") err = "No connection. Check your internet and try again.";
+  else if (s.server === "live") { res = true; source = "live"; }
+  else if (s.server === "notfound") { err = "We couldn't find that address. Check the spelling or pick from the list, then try again."; code = 404; }
+  else if ((s.server === "saved" || s.server === "force") && !map) { res = true; source = "fallback"; }
+  else { err = "We couldn't reach the city's flood data just now. Please try again in a moment."; code = 502; }
+
+  // 2. Lease outcome
+  let audit = null, leaseErr = null, leaseSrc = null;
+  if (s.lease !== "none") {
+    if (s.server === "offline") leaseErr = "No connection. Check your internet and try again.";
+    else if (s.server === "force") { audit = LEASES.sample; leaseSrc = "fallback"; }
+    else if (s.lease === "badtype") leaseErr = "Use a JPEG, PNG, WebP or GIF image.";
+    else if (s.claude === "fail") leaseErr = "Couldn't check the lease right now. Try again.";
+    else { audit = LEASES[s.lease]; leaseSrc = "live"; }
+  }
+  const emailLive = s.server !== "force" && s.claude === "ok";
+
+  // 3. Route lanes
+  const cityState = s.server === "live" ? "on" : s.server === "offline" || s.server === "force" ? "" : "fail";
+  const geo = map ? "GeoSearch reverse (nearest address)" : "GeoSearch (address → lat/lon)";
+  const others = ["Flood index mrjc-v9pm","Stormwater map","Lead inventory jqfp-uff7"];
+  const riskRoute = s.server === "offline" ? node("POST /api/risk",'',1) : node(`POST /api/risk · ${res ? (source === "live" ? "200 live" : "200 saved copy") : code}`, res ? (source === "live" ? "on" : "saved") : "fail keep", 1);
+  const lane1 = `<div class="lane">${node("page.tsx","on")}${AR}${riskRoute}${AR}${node(geo, s.server === "notfound" ? "fail" : cityState)}${others.map(o => node(o, s.server === "notfound" ? "" : cityState)).join("")}${s.server === "force" ? `<span class="note">Force fallback: no outside calls at all.</span>` : s.server === "notfound" ? `<span class="note">GeoSearch matched nothing, so the other lookups never start.</span>` : s.server === "offline" ? `<span class="note">The request never leaves the browser.</span>` : ""}</div>`;
+  const leaseRoute = s.lease === "none" ? node("POST /api/lease",'',1) : s.server === "offline" ? node("POST /api/lease",'',1) : node(`POST /api/lease · ${audit ? (leaseSrc === "live" ? "200 live" : "200 sample") : (s.lease === "badtype" ? "400" : "502")}`, audit ? (leaseSrc === "live" ? "on" : "saved") : "fail keep", 1);
+  const lane2 = `<div class="lane">${node("image.ts shrinks photo", s.lease !== "none" ? "on" : "")}${AR}${leaseRoute}${AR}${node("Claude Sonnet 5.5 (vision)", leaseSrc === "live" ? "on" : (s.lease !== "none" && s.lease !== "badtype" && s.claude === "fail" && s.server !== "force" && s.server !== "offline") ? "fail" : "")}${s.lease === "none" ? `<span class="note">No photo, so this route never runs.</span>` : ""}</div>`;
+  const lane3 = `<div class="lane">${node("Draft landlord email", res ? "on" : "")}${AR}${node(res ? "POST /api/actions · 200" : "POST /api/actions", res ? (emailLive ? "on" : "saved") : "", 1)}${AR}${node("Claude Haiku 5.5", res && emailLive ? "on" : res && s.server !== "force" && s.claude === "fail" ? "fail" : "")}${node("Template", res && !emailLive ? "saved" : "")}${res ? `<span class="note">Runs only when the person presses the button.</span>` : `<span class="note">No results, so the email button isn't shown.</span>`}</div>`;
+  document.getElementById("route").innerHTML = lane1 + lane2 + lane3;
+
+  // 4. Cards
+  const card = (cls, title, body, why) => `<article class="mc ${cls}"><h4>${title}</h4>${body}${why ? `<p class="why"><b>Rule</b>${why}</p>` : ""}</article>`;
+  const out = [];
+  const label = pretty(place.label);
+  if (res) {
+    out.push(`<div class="where"><p>${map ? "Map point near:" : "We matched your search to:"}</p><h3>${esc(label)}</h3><span class="src"><i style="background:${source === "live" ? "#059669" : "#f59e0b"}"></i>${source === "live" ? "Live city data" : "Saved data (offline copy)"}</span></div>`);
+  }
+  const stack = [];
+  if (!res) stack.push(card("err", "Error message", `<p>${esc(err)}</p><span class="fakebtn">Try again</span>`, code === 502 && map && (s.server === "saved" || s.server === "force") ? "Saved copies exist only for typed addresses, so a map click has nothing to fall back on." : "With no flood result, none of the result cards appear. A lease checklist can still show on its own."));
+  const level = riskLevel(s.rain, s.coast), t = tiersOf(s.coast);
+  if (res) {
+    const flag = isBase(s.floor) && s.rain > 0;
+    if (flag) stack.push(card("banner", "Basement flood warning", `<p style="font-weight:600">Approximate: this basement sits in a flood area the city's basement legalization program excludes (Local Law 126; rule proposed Dec 3, 2026). It may not qualify under the proposed rule. Check for 2 exits; report unsafe conditions to 311/DOB.</p>`, "Shows because the floor is basement or cellar AND the heavy-rain result is shallow or deep."));
+    const R = s.rain === 2 ? ["deep","Deep flooding (1 ft or more)","In a heavy rainstorm, the city's stormwater model shows deep, connected flooding within about 100 ft of this spot."] : s.rain === 1 ? ["shallow","Shallow flooding (4 in to 1 ft)","In a heavy rainstorm, the city's stormwater model shows shallow street flooding within about 100 ft of this spot."] : [null,"No flooding shown here in this storm model","The model shows no street flooding within about 100 ft of this spot. This is not a safety guarantee: heavier rain can flood any part of the city, especially basements."];
+    stack.push(card("edge\" style=\"border-left-color:" + (R[0] ? `var(--${R[0]})` : "var(--rule)"), "Heavy rain", `<p class="big">${R[0] ? `<span class="sw" style="background:var(--${R[0]})"></span>` : ""}${R[1]}</p><p>${R[2]}</p>${s.rain > 0 ? `<p class="note2"><b>Basement or cellar?</b> This flooding is most dangerous for you. Ask the landlord if the unit has flooded.</p>` : ""}`, `Flooding_Category ${s.rain || "none"} from the stormwater map, searched within 30 m (about 100 ft). The tip appears whenever there is rain flooding, whatever floor you picked.`));
+    const c = s.coast, exposed = t.length > 0;
+    const first = (arr) => (arr.find(([v]) => v !== null) || [null,null])[1];
+    const surge = first([[c.ss_cur,"now"],[c.ss_50s,"from the 2050s"],[c.ss_80s,"by the 2080s"]]);
+    const tidal = first([[c.tid_20s,"in the 2020s"],[c.tid_50s,"from the 2050s"],[c.tid_80s,"by the 2080s"]]);
+    const coastBody = exposed
+      ? `<p class="big">${c.ss_cur !== null || c.tid_20s !== null ? "Part of this neighborhood is in a coastal flood zone" : "Part of this neighborhood is expected to be in a coastal flood zone in future decades"}</p><p>Highest score: ${tb(Math.max(...t))}</p><p>Storm surge: ${surge ? "can reach part of this neighborhood " + surge : "not in the flood zone, now or later"}<br>High-tide flooding: ${tidal ? "can reach part of this neighborhood " + tidal : "not in the flood zone, now or later"}</p><div class="tiers"><span>Surge</span><span>Now ${tb(c.ss_cur)}</span><span>2050s ${tb(c.ss_50s)}</span><span>2080s ${tb(c.ss_80s)}</span><span>Tide</span><span>2020s ${tb(c.tid_20s)}</span><span>2050s ${tb(c.tid_50s)}</span><span>2080s ${tb(c.tid_80s)}</span></div>`
+      : `<p class="big">No coastal flooding for this area in city data</p><p>Not in the storm-surge or high-tide flood zones, now or in future scenarios.</p>`;
+    stack.push(card("", "Coastal flooding (from the sea)", coastBody + `<p class="note2"><b>Recovery difficulty:</b> ${tierText(s.fshri)}. How hard it is to recover after a flood here, for the whole neighborhood.</p>`, exposed ? `Headline says "now" when ss_cur or tid_20s has a score, otherwise "future decades". Empty score = not in that scenario's zone.` : "All six coastal scores are empty, so this tract is outside every coastal scenario."));
+    const L = s.lead, tone = (L === "Lead" || L.startsWith("Galvanized")) ? "alarm" : L.startsWith("Unknown") ? "warn" : L === "Non-Lead" ? "ok" : "rule";
+    const verdict = L === "none" ? "No record for this lot" : L === "Lead" ? "Lead service line on record" : L.startsWith("Galvanized") ? "Galvanized line that needs replacement" : L.startsWith("Unknown") ? "Lead status unknown" : L === "Non-Lead" ? "Not lead" : "No service line on record";
+    stack.push(card(`edge" style="border-left-color:var(--${tone})`, "Water service line (lead pipes)", `<p class="big">${verdict}</p>${L !== "none" ? `<p class="note2">City records for this tax lot (BBL ${map ? "found from the lot under the point" : place.bbl}): ${esc(L)}.</p>` : ""}${tone === "alarm" || tone === "warn" ? `<p>Until you know, use a filter certified to NSF/ANSI 53 for lead, and run cold water before drinking.</p>` : ""}<p class="note2"><u>Get a free lead test kit (or call 311)</u></p>`, "Colour comes only from the material text in the city's lead inventory."));
+  }
+  if (s.lease !== "none") {
+    let body;
+    if (leaseErr) body = `<p class="flag" style="font-weight:600">${esc(leaseErr)}</p>`;
+    else {
+      const its = audit.items, miss = its.filter(i => i[0] === "missing").length, unc = its.filter(i => i[0] === "unclear").length;
+      const head = miss ? `${miss} of 5 required disclosures missing` : unc ? `${unc} of 5 required disclosures unclear` : "All 5 required disclosures found";
+      const denies = its.slice(0,3).some(i => DENIES.test(i[1]));
+      const contra = res && denies && (t.length > 0 || s.rain > 0);
+      const ST = {disclosed:["d","✓ Disclosed"],missing:["m","✗ Missing"],unclear:["u","? Unclear"]};
+      body = `${contra ? `<p class="flag">⚠ Data suggests risk your lease doesn't mention.</p>` : ""}<p class="big">${head}</p>${miss && unc ? `<p class="note2">Plus ${unc} unclear. Retake the photo closer, flat and in good light.</p>` : ""}<ul class="items">${its.map((it,i) => `<li><span><span class="st ${ST[it[0]][0]}">${ST[it[0]][1]}</span></span><span>${ITEMS[i][1]}${it[1] ? `<q>${esc(it[1])}</q>` : ""}</span></li>`).join("")}</ul><p class="note2">Flood rider: ${audit.rider ? "found" : "not found"} · Landlord: ${LL} · Confidence: ${Math.round(audit.conf*100)}%${leaseSrc === "fallback" ? " · Sample result" : ""}</p>`;
+      body += `<p class="why" style="margin-top:8px"><b>Rule</b>${contra ? "Red warning: the lease's own words deny a floodplain (items 1a–1c) while city data shows coastal or rain risk. " : denies && res ? "The lease denies a floodplain, but city data shows no risk here, so no warning. " : ""}${leaseSrc === "fallback" ? "Force fallback returns the saved sample lease whatever photo you send." : "Claude marks an item Disclosed only with a word-for-word quote; blurry parts are Unclear, never guessed."}</p>`;
+    }
+    stack.push(card("", "Your lease: flood disclosure check", body, leaseErr ? (s.lease === "badtype" ? "The server accepts only JPEG, PNG, WebP or GIF, up to 5 MB." : s.server === "offline" ? "The browser couldn't reach the server." : "Claude didn't answer properly, so there is no checklist, and no fake one either.") : ""));
+  }
+  let mini = [];
+  if (res) {
+    const m = MULT[level], yr = 100*m, mo = yr/12;
+    if (isBase(s.floor)) {
+      stack.push(card("", "True monthly cost", `<p><span class="tb" style="background:#b3261e;color:#fff;border-color:#b3261e;font-size:14px;white-space:normal">Contents largely uninsurable (NFIP usually excludes basement belongings)</span></p>${rent !== null ? `<p>Rent: ${usd(rent)}/mo</p>` : ""}<p class="note2"><u>Get a real quote at FloodSmart</u></p>`, "Basement or cellar: no price at all, because any price would suggest protection the person probably wouldn't get."));
+      mini.push("Cost: no price (basement)");
+    } else {
+      stack.push(card("", "True monthly cost", `${rent !== null ? `<p class="big" style="font-size:30px">${usd(rent + mo)}<span class="note2">/mo</span></p>` : `<p>Add your monthly rent to see the total. <u>Add rent</u></p>`}<div class="row"><span>Rent</span><b>${rent !== null ? usd(rent) : "Not entered"}</b></div><div class="row"><span>Flood insurance (estimate)</span><b>${rent !== null ? "+" : ""}${usd(mo)}/mo</b></div><p class="note2">${usd(yr)} a year · ${level[0].toUpperCase() + level.slice(1)} flood risk. Why ${level}: ${riskReason(s.rain, s.coast)}</p>`, `Risk level ${level} → $100 × ${m} = ${usd(yr)} a year ÷ 12 = ${usd(mo)} a month${rent !== null ? `, added to the rent` : ""}.`));
+      mini.push(`Cost: ${rent !== null ? usd(rent + mo) + "/mo" : usd(mo) + "/mo insurance"}`);
+    }
+    const missing = ITEMS.filter((_, i) => !audit || audit.items[i][0] !== "disclosed").map(i => i[1]);
+    const greet = `Dear ${audit ? LL : "Landlord"},`;
+    const addr = label;
+    const email = missing.length
+      ? `${greet}\n\nI am interested in the unit at ${addr}. Before I sign, could you please send me the flood disclosures described in New York Real Property Law § 231-b? I could not find the following:\n\n${missing.map(m => "- " + m).join("\n")}\n\nThank you for your help. I look forward to hearing from you.\n\nSincerely,\n[Your name]`
+      : `${greet}\n\nThank you for including the flood disclosures required by New York Real Property Law § 231-b for the unit at ${addr}. Could you please confirm that they are still current?\n\nThank you for your help.\n\nSincerely,\n[Your name]`;
+    stack.push(card("", "Take action", `<span class="fakebtn primary">Draft landlord email</span><p class="note2" style="margin-top:10px">After the button is pressed:</p><pre class="mail">${esc(email)}</pre><p class="note2">Email drafted by ${emailLive ? "Claude Haiku 5.5 (it writes its own wording from the same facts; the template is shown here)" : "Template"}. Review before sending. Buttons: Copy email · Open in email app.</p>`, `Asks for every item not marked Disclosed${audit ? "" : " (no lease checked, so all 5)"}. If none are missing, it becomes a thank-you asking to confirm they're current. Flood and lead data are never put in the email.`));
+  }
+  document.getElementById("mock").innerHTML = out.join("") + `<div class="stack">${stack.join("")}</div>`;
+  mini.unshift(res ? `Risk: ${level} ×${MULT[level]}` : `Error ${code === 200 ? "(offline)" : code}`);
+  if (res) mini.push(isBase(s.floor) && s.rain > 0 ? "Red banner: on" : "Red banner: off");
+  if (s.lease !== "none") mini.push(leaseErr ? "Lease: error" : "Lease: checked");
+  document.getElementById("mini").innerHTML = mini.map(m => `<span>${esc(m)}</span>`).join("");
+}
+
+form.addEventListener("change", render);
+rentEl.addEventListener("input", render);
+document.getElementById("norent").addEventListener("click", () => { rentEl.value = ""; render(); });
+document.getElementById("presets").addEventListener("click", e => { const b = e.target.closest("button[data-p]"); if (b) applyPreset(Number(b.dataset.p)); });
+form.addEventListener("submit", e => e.preventDefault());
+applyPreset(0);
+
+/* ---------- swimlane steps ---------- */
+const STEPS = [
+  [1,"You type an address. After a few letters the page asks GeoSearch for suggestions (straight from the browser)."],
+  [3,"GeoSearch autocomplete sends back matching NYC addresses."],
+  [1,"You press Check, or click the map. page.tsx sends POST /api/risk with {\"address\"} or {\"lat\",\"lon\"}."],
+  [2,"/api/risk checks the input (400 if it's bad), then asks GeoSearch for the exact point."],
+  [3,"GeoSearch returns lat/lon and the tax-lot number (BBL)."],
+  [3,"At the same time: the flood index (coastal tiers, FSHRI), the stormwater map (rain category) and the lead inventory answer."],
+  [2,"The route builds one JSON answer and labels it live. If the city failed, it reads data/fallback/<slug>.json and labels it fallback."],
+  [1,"The page draws the cards. rules.ts works out risk level, price and the basement flag right here in the browser. No AI."],
+  [1,"Optional: you add a lease photo. image.ts shrinks it, then it goes to POST /api/lease."],
+  [2,"/api/lease checks type and size, then sends the image to Claude with the JSON schema."],
+  [3,"Claude Sonnet 5.5 reads the page and returns the five statuses with quotes."],
+  [1,"You press Draft landlord email: POST /api/actions → Claude Haiku 5.5 writes it, or the template does."]
+];
+const LANE = ["","Browser","Server","Outside"];
+document.getElementById("lanes").insertAdjacentHTML("beforeend", STEPS.map(([l,t],i) => `<div class="step" style="grid-column:${l};grid-row:${i+2}"><b class="n">${i+1}</b>${esc(t)}<span class="tag">${LANE[l]}</span></div>`).join(""));
+
+/* ---------- computed rule tables ---------- */
+const RAINS = [[0,"None"],[1,"Shallow (1)"],[2,"Deep (2)"]];
+const CO = [["No coastal tier",COAST.none],["Some tier, all 1–3",COAST.now],["Any tier 4–5",COAST.high]];
+document.getElementById("tA").innerHTML = `<caption>Flood risk level and insurance estimate</caption><thead><tr><th>Heavy rain ↓ / Coastal →</th>${CO.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>${RAINS.map(([r,n]) => `<tr><th scope="row">${n}</th>${CO.map(([,c]) => { const l = riskLevel(r,c), y = 100*MULT[l]; return `<td><span class="lv">${l[0].toUpperCase()+l.slice(1)} ×${MULT[l]}</span><small>${usd(y)}/yr · ${usd(y/12)}/mo</small></td>`; }).join("")}</tr>`).join("")}</tbody>`;
+const FL = [["none","Not chosen"],["basement","Basement"],["cellar","Cellar"],["ground","Ground"],["upper","Upper"]];
+document.getElementById("tB").innerHTML = `<caption>Floor × heavy rain: banner and price</caption><thead><tr><th>Floor ↓ / Rain →</th>${RAINS.map(r => `<th>${r[1]}</th>`).join("")}</tr></thead><tbody>${FL.map(([f,n]) => `<tr><th scope="row">${n}</th>${RAINS.map(([r]) => isBase(f) ? (r > 0 ? `<td><span class="lv" style="color:var(--alarm)">Red banner</span><small>no price</small></td>` : `<td><span class="lv">No banner</span><small>no price</small></td>`) : `<td><span class="lv">No banner</span><small>price estimate</small></td>`).join("")}</tr>`).join("")}</tbody>`;
+
+/* ---------- glossary ---------- */
+const GT = {law:"Law and housing",flood:"Flood data",lead:"Water and lead",front:"Front end",back:"Back end",ai:"AI (Claude)",run:"Running the project",plan:"Planned, not built yet"};
+const G = [
+ ["§ 231-b (NY Real Property Law)","law","New York State law, in force since June 21, 2023: every residential lease must include a flood disclosure.","The five checklist items come straight from it."],
+ ["Flood disclosure rider","law","The extra page or section of a lease that holds the flood information.","Checklist footer: \"Flood rider: found / not found\"."],
+ ["Items 1a–1d and 2","law","The five things § 231-b asks for: 1a FEMA floodplain? 1b 100-year floodplain? 1c 500-year floodplain? 1d past flood damage; 2 notice that renters can buy flood insurance.","The keys in app/lib/lease.ts, e.g. 1d_prior_flood_damage."],
+ ["Disclosed / Missing / Unclear","law","The three statuses an item can get. Disclosed needs a word-for-word quote; Unclear means the photo was unreadable there; Missing means the page is readable and the item isn't on it.","A \"no\" counts as disclosed: \"is not in a floodplain\" still answers the question."],
+ ["FEMA","law","The Federal Emergency Management Agency. It draws the official flood maps and runs the national flood insurance program.",""],
+ ["Floodplain","law","Land that FEMA's maps show as likely to flood.","Item 1a."],
+ ["Special Flood Hazard Area (SFHA), 100-year floodplain","law","Land with about a 1% chance of flooding in any year. \"100-year\" does not mean once a century.","Item 1b."],
+ ["Moderate Risk Flood Hazard Area, 500-year floodplain","law","Land with about a 0.2% chance of flooding in any year.","Item 1c."],
+ ["FIRM (2007 maps) vs preliminary maps","law","FEMA's Flood Insurance Rate Maps. The law points to the current ones (from 2007 in NYC); the city's index uses FEMA's newer preliminary maps.","So a lease/data mismatch is \"worth asking about\", not proof of a violation."],
+ ["NFIP","law","The National Flood Insurance Program, run by FEMA. Renters can buy contents-only cover, advertised from about $100 a year.","The $100 starting price in the cost card."],
+ ["Contents-only policy","law","Insurance for your belongings, not the building.","Usually covers very little in a basement, hence \"Contents largely uninsurable\"."],
+ ["FloodSmart","law","FEMA's NFIP website, where you can get a real quote.","Link under the cost card."],
+ ["Basement vs cellar","law","In NYC terms, a basement has at least half its height above the curb; a cellar has more than half below it.","The app treats both the same: red banner (if rain flooding) and no insurance price."],
+ ["Local Law 126 of 2024","law","The city law that set up the basement legalization program. § 28-507.2 excludes basements in the 10-year rainfall flood area or the coastal flood area.","Named in the red basement banner."],
+ ["DOB proposed rule (Dec 3, 2026)","law","A Department of Buildings proposal giving owners a 10-year path to legalize basement apartments, flood areas excluded. Hearing Jan 5, 2027.","Say \"proposed\", not \"new rules\"."],
+ ["DOB, DEP, HPD","law","City agencies: Department of Buildings (safety, permits), Department of Environmental Protection (water, sewers, flood and lead data), Housing Preservation and Development.",""],
+ ["311","law","NYC's non-emergency phone line and app.","Report unsafe basements; order a lead test kit."],
+ ["Ida (2021)","law","The storm whose remnants killed 13 people in NYC, 11 of them in basement apartments.","The human stakes in the pitch."],
+ ["Not legal advice","law","FloodLease explains data and the law's checklist; it doesn't tell anyone their legal position.","Footer and checklist disclaimer."],
+ ["SDG 11 and 13","law","UN Sustainable Development Goals: 11 Sustainable Cities, 13 Climate Action.","The hackathon's theme."],
+ ["Stormwater (rainfall) flooding","flood","Flooding when rain falls faster than sewers can drain it. It can happen anywhere, far from the shore.","The \"Heavy rain\" card."],
+ ["NYC Stormwater Flood Maps (9i7c-xyvv)","flood","DEP's modelled flood areas for several storms. The app uses the moderate one: 2.13 inches of rain per hour at today's sea level.","Source line under the rain card; blue layer on the map."],
+ ["Flooding_Category 1 / 2","flood","1 = nuisance or shallow flooding, 4 in to under 1 ft. 2 = deep and connected, 1 ft or more. No feature = outside the modelled flooding.","rainfall.category in the API answer: 1, 2 or null."],
+ ["30 m buffer","flood","The app searches for flooding within 30 m (about 100 ft) of the point, because the modelled flood strips follow streets while the address sits on the building.","\"within about 100 ft of this spot\"."],
+ ["10-year rainfall flood risk area","flood","DEP's official area (Interim Flood Risk Area Map, in effect Sept 23, 2025, about a 2 in/hr storm). Not published as open data.","The app uses the stormwater map as a stand-in, so the banner says \"Approximate\"."],
+ ["Coastal flooding","flood","Flooding from the sea, by storm surge or high tides.","The \"Coastal flooding (from the sea)\" card."],
+ ["Storm surge (ss_cur, ss_50s, ss_80s)","flood","Sea water pushed onto land by a big storm, scored now, in the 2050s and the 2080s.","First row of coastal badges."],
+ ["High-tide flooding (tid_20s, tid_50s, tid_80s)","flood","Flooding at ordinary high tides, which gets more common as the sea rises. Scored for the 2020s, 2050s and 2080s.","Second row of coastal badges."],
+ ["Flood Vulnerability Index (FVI, mrjc-v9pm)","flood","A city dataset with one row per census tract: the six coastal scores and FSHRI.","Queried with the point on every lookup."],
+ ["Tier / score 1–5","flood","1 Very low, 2 Low, 3 Moderate, 4 High, 5 Very high. Scores mix exposure with how hard recovery is.","Coloured badges; 4 or more makes the risk level High."],
+ ["null / \"Not in zone\"","flood","An empty score: the tract isn't in that scenario's flood zone at all.","Shown as a plain \"Not in zone\" badge."],
+ ["FSHRI","flood","Flood Susceptibility to Harm and Recovery Index, 1–5: how hard it is for the neighborhood to recover, from income and other data.","\"Recovery difficulty\". Shown, but never used in the risk level or price."],
+ ["Census tract, GEOID","flood","A small area the Census Bureau draws, usually 1,200–8,000 people. GEOID is its ID number.","Coastal data is per tract, so phrase it as \"this area\", never \"your building\"."],
+ ["NPCC","flood","The New York City Panel on Climate Change, whose future floodplains feed the 2050s and 2080s scores.",""],
+ ["Risk level (low / moderate / high)","flood","FloodLease's own summary. High: deep rain or any coastal tier 4+. Moderate: shallow rain or any coastal tier. Low: neither.","rules.ts riskLevel(); drives the insurance multiplier."],
+ ["Multiplier","flood","Our rough price scaling: low ×1, moderate ×2, high ×4, applied to $100 a year.","An estimate the team chose, not an insurer's number."],
+ ["True (climate-adjusted) monthly cost","flood","Rent plus the estimated insurance per month: R + premium ÷ 12.","The big number on the cost card."],
+ ["Service line","lead","The pipe that brings water from the street main into a building.","The lead card's subject."],
+ ["Lead service line inventory (jqfp-uff7)","lead","DEP's record of what each tax lot's service line is made of.","Looked up by BBL, or by the lot under a map point."],
+ ["Galvanized requiring replacement","lead","A zinc-coated steel line that may hold lead from older pipes upstream; federal rules treat it like lead.","Red card."],
+ ["Lead status unknown","lead","The city doesn't know the material yet.","Amber card, with filter advice."],
+ ["Non-Lead / Non-Applicable","lead","Not lead (green) / no service line on record for this lot (grey).",""],
+ ["NSF/ANSI 53","lead","The standard a water filter must be certified to for lead removal.","Advice on red and amber lead cards."],
+ ["BBL","lead","Borough-Block-Lot: a 10-digit tax-lot ID. First digit is the borough (1 Manhattan, 2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island).","e.g. 4099040027 for the Hollis demo address."],
+ ["Front end","front","Code that runs in the person's browser: the page, cards, map and rules.ts.","Everything under app/ except app/api/."],
+ ["page.tsx","front","The single page of the app. It holds the typed address, floor, rent and latest result, and lays out the cards.",""],
+ ["Component","front","A reusable piece of the page written as a function, like RiskCard or LeadCard.","app/components/."],
+ ["Card","front","One boxed section of the results: banner, rain, coastal, lead, lease, cost, action.",""],
+ ["\"use client\"","front","A line at the top of a file telling Next.js the code must run in the browser (it uses clicks, state or the map).","page.tsx, TrueCostCard, ActionPack…"],
+ ["State (useState)","front","Values the page remembers and redraws when they change: floor, rent, the result.",""],
+ ["Props","front","The inputs one component passes to another, e.g. floor and risk passed to BasementBanner.",""],
+ ["Autocomplete","front","Address suggestions while typing, fetched from GeoSearch's autocomplete.","AddressSearch.tsx; arrow keys and Enter pick one."],
+ ["Leaflet, tiles, zoom","front","Leaflet is the map library. Tiles are the small map images it loads; the city's flood tiles only draw from zoom level 13 in.","FloodMap.tsx. Clicking sends a lat/lon lookup."],
+ ["URL parameters","front","?address=… or ?lat=…&lon=… added to the page address after each lookup.","Reload or share the link to rerun the same search."],
+ ["Live vs saved badge","front","The dot under the address: green \"Live city data\" or amber \"Saved data (offline copy)\".","Read from the X-FloodLease-Source header."],
+ ["Raw data","front","A fold-out at the bottom showing the exact JSON the server sent.","Handy for debugging."],
+ ["Downscale","front","Shrinking the lease photo in the browser to a 1600 px JPEG before upload, to stay under 5 MB.","app/lib/image.ts."],
+ ["Tailwind CSS","front","A styling system where looks are set with short class names like rounded-xl or bg-red-700.","Every className in the components."],
+ ["Back end","back","Code that runs on the server. It can hold secrets (the API key) and call other services.","app/api/*/route.ts."],
+ ["API route / route handler","back","A server address the page can send requests to. In Next.js it's a route.ts file exporting POST.","/api/risk, /api/lease, /api/actions."],
+ ["POST, request body, JSON","back","POST sends data to the server. The body is that data, usually JSON (text like {\"address\": \"…\"}).",""],
+ ["HTTP status code","back","A number on every answer: 200 OK, 400 bad input, 404 not found, 502 an outside service failed.","Decides which message the page shows."],
+ ["Response header X-FloodLease-Source","back","A label on the answer: live or fallback.","Drives the green/amber badge and \"Sample result\"."],
+ ["Upstream","back","An outside service our server calls: GeoSearch, NYC Open Data, ArcGIS, Claude.",""],
+ ["Geocoding / reverse geocoding","back","Address → coordinates, and coordinates → nearest address. Both done with NYC GeoSearch.","Typed search uses the first; map clicks use the second."],
+ ["NYC GeoSearch","back","The city's free address search service (no key needed).","Also returns the BBL."],
+ ["NYC Open Data, Socrata, SoQL","back","The city's data portal, the software it runs on, and its query language. intersects() finds the row whose shape contains a point.","How the flood index and lead inventory are queried."],
+ ["ArcGIS FeatureServer","back","A map-data service. The app asks it which flood shapes lie within 30 m of a point.","The stormwater lookup."],
+ ["In parallel (Promise.all)","back","Running several lookups at the same time instead of one after another.","Flood index, stormwater, lead (and map label) run together."],
+ ["Timeout and retry","back","Give up after a set time (5 s per city call, 30 s lease, 20 s email). A dropped connection or 502/503 gets one retry.",""],
+ ["Fallback","back","A saved answer used when the live one fails, so the demo can't break.","data/fallback/*.json; the email falls back to a template."],
+ ["Slug","back","The address turned into a file name: lowercase, every run of other characters becomes \"-\". \"120 Broadway, Manhattan\" → 120-broadway-manhattan.","How a saved copy is found. Map clicks have none."],
+ ["FLOODLEASE_FORCE_FALLBACK","back","A switch in .env. Set to 1 to skip every live call: saved flood data, sample lease, template email.","For rehearsals or bad Wi-Fi."],
+ ["Environment variable, .env, API key","back","Settings read by the server at start. .env holds ANTHROPIC_API_KEY, the secret that lets us call Claude. Never shipped to browsers or git.","Copy .env.example to .env and fill it in."],
+ ["multipart/form-data, base64","back","The format a browser uses to upload a file, and a way to turn image bytes into text so it fits in a JSON request to Claude.","/api/lease."],
+ ["Lookup log","back","In development only, each lookup is appended as one line to .floodlease/lookups.jsonl. Production stores nothing.",""],
+ ["Claude Sonnet 5.5 (claude-sonnet-5-5)","ai","The model that reads the lease photo, chosen where accuracy matters.","/api/lease."],
+ ["Claude Haiku 5.5 (claude-haiku-5-5)","ai","A faster, cheaper model for short text.","Writes the landlord email in /api/actions."],
+ ["Vision","ai","The model's ability to read an image, here a photo of a lease page.",""],
+ ["Structured outputs, JSON schema","ai","We give Claude a schema (the exact shape of the answer) and it must reply in that shape, so the page never parses free text.","LEASE_AUDIT_SCHEMA in app/lib/lease.ts."],
+ ["System prompt","ai","Standing instructions sent with every request, e.g. \"Disclosed ONLY when a verbatim quote… never guess\".","Top of /api/lease and /api/actions."],
+ ["Quote","ai","The exact lease words Claude relied on for an item.","Shown in italics under each checklist line."],
+ ["Confidence","ai","Claude's own 0–1 estimate of how sure it is, mostly about image quality.","\"Confidence: 95%\" in the checklist footer."],
+ ["Template email","ai","A fixed, fill-in-the-blanks email used when Claude isn't available.","Footer says \"Email drafted by Template\"."],
+ ["Node.js and npm","run","Node runs JavaScript outside a browser (needs 20.9+). npm installs the project's libraries.","npm install once after cloning."],
+ ["npm run dev","run","Starts the app in development mode at http://localhost:3000, reloading on every save.",""],
+ ["npm run build, npm start","run","Build makes the optimized production version; start serves it.",""],
+ ["npm run lint","run","Checks the code for common mistakes and style problems (ESLint).",""],
+ ["Next.js 16, App Router","run","The framework. Folders under app/ become pages; app/api/…/route.ts files become server routes. This version differs from older Next.js; see node_modules/next/dist/docs/.",""],
+ ["TypeScript","run","JavaScript with types, so mistakes like a missing field are caught before running.","All .ts and .tsx files."],
+ ["Explain in Español (voice)","plan","A spoken summary in the tenant's language, written by Haiku and read aloud by the browser's speechSynthesis.","In the handoff plan; not in the code yet."],
+ ["Bulk upload, opt-in city statistics","plan","Screening many leases at once for legal aid, and anonymized totals for city agencies.","Marked \"later\" in the handoff."]
+];
+const gl = document.getElementById("gl"), q = document.getElementById("q"), gc = document.getElementById("gcount"), gf = document.getElementById("gfilter");
+gf.innerHTML = [["all","All"], ...Object.entries(GT)].map(([k,n]) => `<input type="radio" name="gt" id="gt-${k}" value="${k}"${k === "all" ? " checked" : ""}><label for="gt-${k}">${esc(n)}</label>`).join("");
+const sorted = G.slice().sort((a,b) => a[0].replace(/^[^A-Za-z0-9]+/,"").localeCompare(b[0].replace(/^[^A-Za-z0-9]+/,""), "en", {sensitivity:"base"}));
+function drawG(){
+  const term = q.value.trim().toLowerCase(), grp = gf.querySelector("input:checked")?.value || "all";
+  const hits = sorted.filter(([t,g,m,a]) => (grp === "all" || g === grp) && (!term || (t + " " + m + " " + a).toLowerCase().includes(term)));
+  gl.innerHTML = hits.length ? hits.map(([t,g,m,a]) => `<article><h3>${esc(t)}</h3><p class="g">${esc(GT[g])}</p><p>${esc(m)}</p>${a ? `<p class="in"><b>In FloodLease:</b> ${esc(a)}</p>` : ""}</article>`).join("") : `<p class="empty">No word matches "${esc(q.value)}". Try a shorter search or pick "All".</p>`;
+  gc.textContent = `${hits.length} of ${G.length} words`;
+}
+q.addEventListener("input", drawG);
+gf.addEventListener("change", drawG);
+drawG();
+}
+</script>
+</body>
+</html>

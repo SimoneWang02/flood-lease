@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FloodLease pitch script</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@400;700&family=Public+Sans:wght@400;600;800&display=swap">
+<style>
+/* VOICE work: a stage manager's run sheet for a 2-minute pitch, read while rehearsing
+   IDEA a cue sheet: hanging times, what to say, what to do, what's on screen, which lines can be cut
+   PICTURE the 2:00 timeline across the navy band, beats sized by seconds, a playhead driven by the rehearsal timer
+   COLOUR navy band #0F1B2D, white ground (deep night in dark), flood-map blue #0B4FB3 / #73B2FF as the one accent
+   TYPE Libre Baskerville for titles and the line to land, Public Sans for everything read aloud
+   LAYOUT laptop: band with title, line, timer and timeline; then one wide script column. Phone: same order, beats stack */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1422);--ink:light-dark(#14213d,#e8eef6);--soft:light-dark(#4a5568,#a9b8cc);--rule:light-dark(#e3e7ee,#22324a);--panel:light-dark(#f4f6f9,#111d30);--blue:light-dark(#0b4fb3,#73b2ff);--warn:light-dark(#b3261e,#ff8a80);--now:light-dark(#eaf2ff,#14284a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'Public Sans',Arial,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1100px;margin:0 auto}
+.top{background:#0f1b2d;color:#f4f1ea}
+.top a{color:#73b2ff}
+h1,h2{font-family:'Libre Baskerville',Georgia,serif;font-weight:700;letter-spacing:-.01em;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:20px}
+.line{font-family:'Libre Baskerville',Georgia,serif;font-size:clamp(20px,2.4vw,26px);line-height:1.4;margin:18px 0 0;max-width:34em;color:#f4f1ea}
+.line span{color:#73b2ff}
+.meta{margin:14px 0 0;color:#bfd0e4;font-size:16px;max-width:60em}
+.timer{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;margin-top:32px}
+.clock{font-size:clamp(36px,5vw,52px);font-weight:800;font-variant-numeric:tabular-nums;line-height:1;min-width:4.2ch}
+.clock.over{color:#ff8a80}
+.status{color:#bfd0e4;font-size:16px;min-width:12em}
+button{font:600 16px/1 'Public Sans',Arial,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:2px solid #73b2ff;background:#73b2ff;color:#0f1b2d;cursor:pointer}
+button.ghost{background:transparent;color:#f4f1ea}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ffd27a;outline-offset:2px}
+label.follow{display:flex;align-items:center;gap:8px;font-size:16px;color:#bfd0e4;min-height:44px}
+label.follow input{width:20px;height:20px;accent-color:#73b2ff}
+.tl{position:relative;margin-top:22px}
+.bar{display:flex;height:56px;border-radius:8px;overflow:hidden;gap:2px;background:#0f1b2d}
+.seg{display:flex;align-items:center;padding:0 10px;font-size:14px;font-weight:600;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seg.slide{background:#2a4a7a;color:#f4f1ea}
+.seg.app{background:#73b2ff;color:#0f1b2d}
+.seg.cut{background-image:repeating-linear-gradient(135deg,transparent 0 8px,rgba(15,27,45,.18) 8px 12px)}
+.seg.spare{background:#16263d;color:#9fb3cb}
+.seg.on{box-shadow:inset 0 0 0 3px #ffd27a}
+.head{position:absolute;top:-6px;bottom:-6px;width:3px;background:#ffd27a;border-radius:2px;left:0;transition:left .2s linear}
+.ticks{display:flex;justify-content:space-between;font-size:14px;color:#9fb3cb;margin-top:8px;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:#bfd0e4;margin-top:6px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--rule)}
+.scroll{overflow-x:auto;display:flex;gap:4px;padding:8px max(5vw,16px);max-width:calc(1100px + 10vw);margin:0 auto}
+.scroll a{flex:none;padding:10px 12px;border-radius:6px;text-decoration:none;font-weight:600;font-size:15px}
+.scroll a:hover{background:var(--panel)}
+.check{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.check li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;align-items:start}
+.check input{width:22px;height:22px;margin-top:3px;accent-color:var(--blue)}
+.addr{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}
+.chip{display:inline-flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--rule);border-radius:8px;padding:6px 6px 6px 12px;font-weight:600}
+.chip code{font:600 16px/1.3 'Public Sans',Arial,sans-serif;overflow-wrap:anywhere}
+.chip small{font-weight:400;color:var(--soft);font-size:14px}
+.chip button{min-height:36px;padding:0 12px;font-size:14px;background:var(--blue);border-color:var(--blue);color:var(--bg)}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.92em;overflow-wrap:anywhere}
+.beats{display:grid;border-top:1px solid var(--rule)}
+.beat{display:grid;grid-template-columns:96px minmax(0,1fr) 180px;gap:24px;padding:22px 12px;border-bottom:1px solid var(--rule);border-radius:6px;transition:background-color .3s}
+.beat.now{background:var(--now)}
+.when{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1;color:var(--blue);white-space:nowrap}
+.when small{display:block;font-size:14px;font-weight:600;color:var(--soft);margin-top:6px;white-space:normal;line-height:1.3}
+.beat h3{margin:0 0 8px;font-size:18px}
+.do{margin:0 0 10px;color:var(--blue);font-weight:600}
+.say{margin:0;font-size:20px;line-height:1.55;max-width:62ch}
+.say b{font-weight:800}
+.alt{margin:12px 0 0;font-size:18px;line-height:1.5;max-width:62ch;padding:10px 14px;border:2px dashed var(--rule);border-radius:8px}
+.alt b{display:block;font-size:14px;color:var(--soft);margin-bottom:2px}
+.screen{font-size:15px;color:var(--soft)}
+.screen strong{display:block;color:var(--ink);font-size:16px}
+.tag{display:inline-block;margin:6px 6px 0 0;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:600}
+.tag.app{background:#73b2ff;color:#0f1b2d}
+.tag.slide{background:var(--panel);border:1px solid var(--rule)}
+.tag.cut{border:2px dashed var(--warn);color:var(--warn)}
+.ifs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20em),1fr));gap:16px;margin-top:24px}
+.box{background:var(--panel);border:1px solid var(--rule);border-radius:10px;padding:18px 20px}
+.box h3{margin:0 0 6px;font-size:17px}
+.box p,.box ol{margin:0}
+.box ol{padding-left:20px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24em),1fr));gap:20px}
+.rules{list-style:none;margin:0;padding:0;display:grid}
+.rules li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 12px;padding:12px 0;border-bottom:1px solid var(--rule)}
+.rules .yes::before{content:"Say ";font-weight:800;color:var(--blue)}
+.rules .no::before{content:"Not ";font-weight:800;color:var(--warn)}
+.rules .why{grid-column:1/-1;color:var(--soft);font-size:15px}
+.qa{margin:0;display:grid;gap:14px}
+.qa dt{font-weight:800}
+.qa dd{margin:2px 0 0}
+table{border-collapse:collapse;width:100%;font-size:16px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--rule);vertical-align:top}
+thead th{font-size:15px;color:var(--soft);border-bottom:2px solid var(--rule)}
+td.hit{font-weight:800;color:var(--blue)}
+.src{columns:2 22em;column-gap:32px;padding-left:20px;margin:0}
+.src li{margin-bottom:8px;break-inside:avoid}
+.foot{color:var(--soft);font-size:15px;border-top:1px solid var(--rule)}
+section.band+section.band{padding-top:0}
+@media(max-width:760px){.beat{grid-template-columns:72px minmax(0,1fr);gap:14px}.screen{grid-column:2}.when{font-size:22px}.say{font-size:18px}}
+@media(max-width:520px){.seg{font-size:0;padding:0}.rules li{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:4px 0;text-align:right}.stack td::before{content:attr(data-l);font-weight:600;color:var(--soft);text-align:left}.stack td:first-child{font-weight:800;text-align:left}.stack td:first-child::before{content:none}}
+@media(prefers-reduced-motion:reduce){.head,.beat{transition:none}}
+</style>
+</head>
+<body>
+<header class="band top">
+<div class="wrap">
+<h1>FloodLease pitch: 2 minutes</h1>
+<p class="line">The law asks about the wrong map. <span>FloodLease shows you the right one.</span></p>
+<p class="meta">Rosa and the sample lease are made up. Every other fact was checked on Dec 5, 2026. Slides: <a href="https://claude.ai/artifact/HT3KmNW16vf5Zznbv1raZd">the 5-slide deck</a> (its speaker notes hold this script).</p>
+<div class="timer" role="group" aria-label="Rehearsal timer">
+<span class="clock" id="clock">0:00</span>
+<button type="button" id="go">Start rehearsal</button>
+<button type="button" class="ghost" id="reset">Reset</button>
+<label class="follow"><input type="checkbox" id="follow" checked> Scroll to the current beat</label>
+<span class="status" id="status" aria-live="polite">Target: under 2:00</span>
+</div>
+<div class="tl">
+<div class="bar" id="bar"></div>
+<div class="head" id="head" aria-hidden="true"></div>
+</div>
+<div class="ticks" aria-hidden="true"><span>0:00</span><span>0:30</span><span>1:00</span><span>1:30</span><span>2:00</span></div>
+<div class="legend"><span><i style="background:#2a4a7a"></i>On a slide</span><span><i style="background:#73b2ff"></i>Live app</span><span><i style="background:#73b2ff;background-image:repeating-linear-gradient(135deg,transparent 0 3px,rgba(15,27,45,.35) 3px 5px)"></i>Cut line: skip if its card isn’t working</span><span><i style="background:#16263d;outline:1px solid #2a4a7a"></i>Spare seconds</span></div>
+</div>
+</header>
+
+<nav class="nav" aria-label="Sections"><div class="scroll">
+<a href="#problem">Problem and SDGs</a><a href="#before">Before you go on</a><a href="#script">Script</a><a href="#plan-b">Cuts and Plan B</a><a href="#guardrails">Wording</a><a href="#qa">Q&amp;A</a><a href="#results">Demo results</a><a href="#sources">Sources</a>
+</div></nav>
+
+<main>
+<section class="band" id="problem"><div class="wrap">
+<h2>The problem we’re tackling</h2>
+<p class="say"><b>One question:</b> <i>What does the city already know about this apartment that your lease doesn’t tell you?</i></p>
+<p style="max-width:62ch">Renters sign blind. The city keeps public records on an apartment’s flood risk and on its water line, but none of that reaches the lease. FloodLease shows three gaps, each wider than the one before.</p>
+<div style="overflow-x:auto"><table class="stack">
+<thead><tr><th>Gap</th><th>Whose gap</th><th>Where it shows in the pitch</th></tr></thead>
+<tbody>
+<tr><td>The lease leaves out disclosures § 231-b requires: 3 of 5 are missing in the sample</td><td data-l="Whose gap">The landlord’s</td><td data-l="In the pitch">Beat C: the lease</td></tr>
+<tr><td>The law asks about FEMA’s map, which rates Rosa’s block minimal hazard, while the city’s rain model shows deep flooding</td><td data-l="Whose gap">The law’s</td><td data-l="In the pitch">The twist, then Rosa’s block</td></tr>
+<tr><td>No lease asks about the water line, and the city’s inventory lists Rosa’s as lead</td><td data-l="Whose gap">Nobody’s</td><td data-l="In the pitch">Beat B: the pipes</td></tr>
+</tbody></table></div>
+<h3 style="margin:28px 0 8px;font-size:20px">SDG targets</h3>
+<p style="margin:0 0 12px;max-width:62ch">Lead with SDG 11 (Sustainable Cities), then add one supporting target for each hazard.</p>
+<div style="overflow-x:auto"><table class="stack">
+<thead><tr><th>Target</th><th>What it says</th><th>Where FloodLease meets it</th></tr></thead>
+<tbody>
+<tr><td>11.1</td><td data-l="Says">Access for all to adequate, safe and affordable housing</td><td data-l="FloodLease">The one question: is this apartment safe? It covers both the flood and the pipe.</td></tr>
+<tr><td>11.5</td><td data-l="Says">Fewer deaths and people affected by disasters, including water-related disasters, with a focus on the poor and people in vulnerable situations</td><td data-l="FloodLease">11 of Ida’s 13 NYC deaths were in basements. The New York Fed’s 10% of low-income and immigrant New Yorkers.</td></tr>
+<tr><td>13.1</td><td data-l="Says">Stronger resilience to climate-related hazards and natural disasters</td><td data-l="FloodLease">The rain model that FEMA’s map misses</td></tr>
+<tr><td>6.1</td><td data-l="Says">Safe and affordable drinking water for all</td><td data-l="FloodLease">The lead service line card</td></tr>
+</tbody></table></div>
+<p class="alt"><b>One line for a slide or the submission form:</b> SDG 11: safe housing (11.1) and fewer deaths from water-related disasters (11.5), supported by climate resilience (13.1) and safe drinking water (6.1).</p>
+<p style="margin-top:12px;max-width:62ch">Don’t claim 3.9 (deaths from water contamination). It implies the water is contaminated, and a lead line is a record of the pipe, not a water test.</p>
+</div></section>
+
+<section class="band" id="before"><div class="wrap">
+<h2>Before you go on stage</h2>
+<ul class="check">
+<li><input type="checkbox" id="c1" aria-labelledby="c1t"><span id="c1t">Restart <code>npm run dev</code>, then open <code>http://localhost:3000</code> in the browser you’ll present from.</span></li>
+<li><input type="checkbox" id="c2" aria-labelledby="c2t"><span id="c2t">Type these addresses <b>exactly as written</b>. The offline copies are saved under these strings.
+<span class="addr"><span class="chip"><code>90-20 183rd St, Hollis, Queens</code><small>floor: basement, plus a rent</small><button type="button" data-copy="90-20 183rd St, Hollis, Queens">Copy</button></span><span class="chip"><code>110-11 Queens Blvd, Forest Hills, Queens</code><small>only with spare time</small><button type="button" data-copy="110-11 Queens Blvd, Forest Hills, Queens">Copy</button></span></span></span></li>
+<li><input type="checkbox" id="c3" aria-labelledby="c3t"><span id="c3t">Have the sample lease ready to upload: <code>/tmp/claude-1000/s/418689873926/scratchpad/lease/sample-lease.png</code> (Maple Court Realty LLC, marked “SAMPLE – FOR DEMO”). Copy it somewhere permanent; that folder can be cleared.</span></li>
+<li><input type="checkbox" id="c4" aria-labelledby="c4t"><span id="c4t"><b>Shaky Wi-Fi?</b> Add <code>FLOODLEASE_FORCE_FALLBACK=1</code> to <code>.env</code> and restart. Results load instantly from <code>data/fallback/</code> with the badge “Saved data (offline copy)”. Without it, a slow city API costs up to about 5 s before it falls back on its own. NYC Open Data timed out twice during setup today.</span></li>
+<li><input type="checkbox" id="c5" aria-labelledby="c5t"><span id="c5t"><b>At 3:15, do one full run</b> and note which cut lines apply. As of 15:03 all four cards work. A card that isn’t working means its beat is skipped, and the script still holds together.</span></li>
+</ul>
+</div></section>
+
+<section class="band" id="script"><div class="wrap">
+<h2>Script</h2>
+<div class="beats" id="beats"></div>
+<div class="ifs" id="plan-b">
+<div class="box"><h3>If you run long, cut in this order</h3><ol><li>Sentence A (the banner)</li><li>The New York Fed sentence</li><li>Beat B (the pipes)</li></ol><p style="margin-top:8px">Keep the lease beat if it works. It’s the live moment judges remember.</p></div>
+<div class="box"><h3>If you have spare time</h3><p>Rehearsal under 1:45? After beat C (the lease), type address 2: “Forest Hills: same FEMA rating, no modeled flooding at this address, and a non-lead line. Two leases that say the same thing. Two very different apartments.”</p></div>
+<div class="box"><h3>If the app fails on stage</h3><p>Stay calm: “The city’s open-data API is slow right now. Here’s what it returned for Rosa’s block an hour ago.” Then show slide 3, which has both results written out.</p></div>
+</div>
+</div></section>
+
+<section class="band"><div class="wrap two">
+<div id="guardrails">
+<h2>Wording guardrails</h2>
+<ul class="rules">
+<li><span class="yes">“revised proposal”</span><span class="no">“new rules”</span><span class="why">The basement program is a proposal. Its hearing is Jan 5, 2027.</span></li>
+<li><span class="yes">“may not qualify under the proposed rule”</span><span class="no">“is illegal”, “will be excluded”</span><span class="why">Nothing has been decided yet.</span></li>
+<li><span class="yes">“the city’s inventory lists the service line as lead”</span><span class="no">“your water has lead”</span><span class="why">A lead line is a record of the pipe, not a water test. The app links the city’s free test kit.</span></li>
+<li><span class="yes">“the city’s model shows”, “data suggests”</span><span class="no">“your building floods”</span><span class="why">The rain check covers about 100 ft around the address, and the recovery score is for the census tract.</span></li>
+<li><span class="yes">“the sample lease”</span><span class="no">presenting it as real</span><span class="why">Maple Court Realty LLC is made up. On a real lease, the app says “not found in the pages you uploaded”.</span></li>
+<li><span class="yes">“a mother and her son”</span><span class="no">the victims’ names</span><span class="why">Never name the Ida victims.</span></li>
+<li><span class="yes">“contents largely uninsurable”</span><span class="no">insurance prices</span><span class="why">Any premium the true-cost card shows is an estimate, not a quote.</span></li>
+<li><span class="yes">what § 231-b requires</span><span class="no">“the law has no penalty”</span><span class="why">We haven’t verified it.</span></li>
+<li><span class="yes">“your lease doesn’t tell you”</span><span class="no">“your landlord is hiding it”</span><span class="why">Rosa’s landlord answered honestly from FEMA’s map, and we found no New York law that makes landlords disclose a lead service line (the disclosure rules cover lead paint).</span></li>
+</ul>
+</div>
+<div id="qa">
+<h2>Q&amp;A prep</h2>
+<dl class="qa">
+<dt>“What if the landlord ignores the email?”</dt><dd>Rosa already has the answer before she signs. That’s the point.</dd>
+<dt>“Where does the legalization exclusion come from?”</dt><dd>The proposed rule leaves out basements in flood-prone areas. The city’s official rainfall-risk map isn’t open data, so the banner uses the stormwater map as a stand-in and says “Approximate”.</dd>
+<dt>“Where does the insurance multiplier come from?”</dt><dd>It’s our rough estimate, labeled as one. Real premiums are priced per property. For a basement the point is the badge: contents are largely uninsurable.</dd>
+<dt>“Is the lead line confirmed?”</dt><dd>The city DEP’s service-line inventory lists 90-20 183rd St as lead, with record type “Excavation”. It describes the pipe to the lot, not the water in the glass, so the app links the free test kit.</dd>
+<dt>“Is that a real lease?”</dt><dd>No, it’s a sample we made and marked SAMPLE. Real leases run many pages, so results say “not found in the pages you uploaded.”</dd>
+<dt>“Is a census tract the same as a building?”</dt><dd>No, and the app says so. Rain flooding is checked within about 100 ft of the address. The recovery score covers the neighborhood.</dd>
+<dt>“Is the rain layer official?”</dt><dd>It’s a hosted copy of DEP’s NYC Stormwater Flood Maps (Open Data <code>9i7c-xyvv</code>), moderate scenario. We label it approximate and keep saved copies in case it goes down.</dd>
+<dt>“Why 100 ft?”</dt><dd>The modeled flood areas follow the streets, and an address point sits on the roof. An exact-point check missed the flooding on Rosa’s street.</dd>
+<dt>“Why not just use FEMA?”</dt><dd>We checked FEMA’s flood map. Both demo addresses are Zone X, minimal hazard. That’s the gap.</dd>
+<dt>“Why basements?”</dt><dd>11 of Ida’s 13 NYC deaths. And the city’s own legalization proposal leaves out basements in flood-prone areas.</dd>
+<dt>“Why two models?”</dt><dd>Claude Sonnet 5.5 reads the lease photo against five legal items, with quoted evidence and strict JSON, where accuracy matters. Claude Haiku 5.5 drafts the landlord email, fast and cheap.</dd>
+<dt>“Is this legal advice?”</dt><dd>No. It’s information, plus a polite request for a disclosure the law already requires.</dd>
+<dt>“So the landlord is hiding this?”</dt><dd>No. Rosa’s landlord answered from FEMA’s map, which says minimal hazard. Her lease is missing items the law requires, but the bigger gap is that no one puts the city’s own records in front of the renter.</dd>
+<dt>“Which SDGs?”</dt><dd>SDG 11 first: 11.1 (safe housing) and 11.5 (fewer deaths from water-related disasters). Supported by 13.1 (climate resilience) and 6.1 (safe drinking water). If a judge asks about open data, 16.10 (public access to information) also fits.</dd>
+</dl>
+</div>
+</div></section>
+
+<section class="band" id="results"><div class="wrap">
+<h2>Demo results, live on Dec 5, 2026</h2>
+<div style="overflow-x:auto"><table class="stack">
+<thead><tr><th></th><th>90-20 183rd St, Hollis</th><th>110-11 Queens Blvd, Forest Hills</th></tr></thead>
+<tbody>
+<tr><td>FEMA flood zone</td><td data-l="Hollis">X, “Area of minimal flood hazard”</td><td data-l="Forest Hills">X, “Area of minimal flood hazard”</td></tr>
+<tr><td>City rain model (2.13 in/hr, within 100 ft)</td><td class="hit" data-l="Hollis">Deep flooding, 1 ft or more</td><td data-l="Forest Hills">None at the address (flooding shows about a block away on the map)</td></tr>
+<tr><td>Water service line (DEP inventory)</td><td class="hit" data-l="Hollis">Lead (record type: excavation)</td><td data-l="Forest Hills">Non-lead (lot record: 110-17 Queens Blvd, field inspection)</td></tr>
+<tr><td>Coastal flooding</td><td data-l="Hollis">Not exposed</td><td data-l="Forest Hills">Not exposed</td></tr>
+<tr><td>Recovery difficulty (FSHRI)</td><td class="hit" data-l="Hollis">Very high (5 of 5)</td><td data-l="Forest Hills">Moderate (3 of 5)</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section class="band" id="sources"><div class="wrap">
+<h2>Sources</h2>
+<ul class="src">
+<li><a href="https://www.nysenate.gov/legislation/laws/RPP/231-B">NY Real Property Law § 231-b</a></li>
+<li><a href="https://queenspost.com/queens-storm-death-toll-rises-to-11-after-three-bodies-found-in-flooded-flushing-basement-nypd">Queens Post: mother and son died in a basement at 90-11 183rd St, Hollis</a></li>
+<li><a href="https://www.cambridge.org/core/journals/disaster-medicine-and-public-health-preparedness/article/immediate-injury-deaths-related-to-the-remnants-from-hurricane-ida-in-new-york-city-september-12-2021/69BD8C527FD016A2CAC703C7023B2251">Cambridge University Press: Ida deaths in NYC (11 of 13 in basements)</a></li>
+<li><a href="https://www.nrcc.cornell.edu/services/blog/2021/09/03/index.html">Cornell NRCC: Central Park’s record 3.15 in hour</a></li>
+<li><a href="https://lavocedinewyork.com/en/new-york/2026/12/03/city-proposes-ten-year-path-to-legalize-thousands-of-basement-apartments/">La Voce di New York, Dec 3, 2026: revised basement legalization proposal</a></li>
+<li><a href="https://www.newyorkfed.org/newsevents/news/regional_outreach/2024/20240522">New York Fed press release, May 22, 2024: the 10% figure</a></li>
+<li><a href="https://data.cityofnewyork.us/api/views/jqfp-uff7">NYC DEP lead service line inventory (<code>jqfp-uff7</code>)</a></li>
+<li><a href="https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer">FEMA National Flood Hazard Layer</a></li>
+<li><a href="https://catalog.data.gov/dataset/nyc-stormwater-flood-maps">NYC Stormwater Flood Maps (<code>9i7c-xyvv</code>)</a></li>
+<li><a href="https://data.cityofnewyork.us/api/views/mrjc-v9pm">NYC Flood Vulnerability Index (<code>mrjc-v9pm</code>)</a></li>
+<li>UN SDG targets: <a href="https://sdgs.un.org/goals/goal11">Goal 11 (11.1, 11.5)</a>, <a href="https://sdgs.un.org/goals/goal13">Goal 13 (13.1)</a>, <a href="https://unric.org/en/sdg-6/">Goal 6 (6.1)</a></li>
+<li><a href="https://nls.org/about/news/resources/lead-disclosure-rule/">NLS: New York lead disclosure rule (covers lead paint)</a></li>
+</ul>
+</div></section>
+</main>
+<footer class="band foot"><div class="wrap">Generated from <code>PITCH.md</code>. If the two disagree, <code>PITCH.md</code> wins. FloodLease is not legal advice.</div></footer>
+
+<script>
+{
+const BEATS = [
+  {id:"rosa", start:0, end:15, name:"Rosa signs", kind:"slide", screen:"Slide 1",
+   say:"Meet Rosa. She’s about to rent a basement on 183rd Street in Hollis, Queens. New York law requires her lease to disclose flood risk. Hers says: floodplain? No. 100-year flood zone? No. And her landlord isn’t lying: FEMA rates this block <em>minimal flood hazard</em>."},
+  {id:"twist", start:15, end:33, name:"The twist", kind:"slide", screen:"Slide 2",
+   say:"But FEMA maps floods from the ocean and rivers, not from rain. On this block, during Ida’s record rain, water broke through a basement wall, and a mother and her son drowned. 11 of the 13 New Yorkers Ida killed died in basements. <b>The law asks about the wrong map.</b>"},
+  {id:"block", start:33, end:51, name:"Demo: Rosa’s block", kind:"app", screen:"Browser", note:"Slide 3 is the backup", do:"Type address 1, floor basement, then Check risk.",
+   say:"FloodLease checks the city’s own maps. That ring is Rosa’s building, on the dark-blue strip: <em>deep flooding, a foot or more</em>, in a 2-inch-an-hour storm, less rain than Ida.",
+   opt:{label:"Cut A, needs the red basement banner", text:"And as a basement here, it may not qualify under the city’s proposed legalization rule."}},
+  {id:"pipes", start:51, end:59, name:"The pipes", kind:"app", cut:"B", screen:"Browser", need:"the lead service line card", do:"Point at the red lead card.",
+   say:"And something no lease asks about: the city’s records list the water line to this building as lead."},
+  {id:"lease", start:59, end:75, name:"The lease", kind:"app", cut:"C", screen:"Browser", need:"the lease checklist", do:"Upload the sample lease. Start talking while it loads (4–7 s); finish when the checklist appears.",
+   say:"Now Rosa’s lease. Claude reads the photo against the five disclosures § 231-b requires: 3 of 5 missing, and a flag: data suggests risk her lease doesn’t mention."},
+  {id:"now", start:75, end:93, name:"Why now", kind:"slide", screen:"Slide 4",
+   say:"This week the city published a revised proposal to legalize basement apartments, and basements in flood-prone areas are still left out. The New York Fed says 10% of low-income and immigrant New Yorkers live where flood-exposed basements cluster. Those are exactly the tenants FEMA’s map misses."},
+  {id:"tap", start:93, end:107, name:"One tap", kind:"app", cut:"D", screen:"Browser", need:"the action pack", do:"Click “Draft landlord email” (about 4 s). Point at the email to Maple Court Realty LLC listing the three missing items, then at the free lead test kit link.",
+   say:"Then one tap: FloodLease drafts the disclosure request to her landlord, listing the three missing items, and links a free lead test kit."},
+  {id:"close", start:107, end:116, name:"Close", kind:"slide", screen:"Slide 5", note:"The closing line",
+   say:"FloodLease. The law asks about the wrong map. We show you the right one. Know before you sign."}
+];
+const TOTAL = 120, WPM = 150, LAST = BEATS[BEATS.length - 1].end;
+const fmt = s => Math.floor(s/60) + ":" + String(Math.floor(s%60)).padStart(2,"0");
+const words = h => h.replace(/<[^>]+>/g,"").split(/\s+/).filter(Boolean).length;
+const spoken = b => words(b.say) + (b.opt ? words(b.opt.text) : 0);
+
+const bar = document.getElementById("bar");
+bar.innerHTML = BEATS.map(b => `<a class="seg ${b.kind}${b.cut ? " cut" : ""}" href="#beat-${b.id}" style="flex:${b.end-b.start} 1 0" title="${fmt(b.start)} ${b.cut ? "Cut " + b.cut + ": " : ""}${b.name}" aria-label="${fmt(b.start)} ${b.name}">${b.cut ? b.cut + ": " : ""}${b.name}</a>`).join("")
+  + `<span class="seg spare" style="flex:${TOTAL-LAST} 1 0" title="Spare seconds">spare</span>`;
+
+document.getElementById("beats").innerHTML = BEATS.map(b => {
+  const secs = Math.round(spoken(b) / WPM * 60);
+  const tags = `<span class="tag ${b.kind}">${b.kind === "app" ? "Live app" : "On a slide"}</span>${b.cut ? `<span class="tag cut">Cut ${b.cut}</span>` : ""}`;
+  return `<article class="beat" id="beat-${b.id}">
+<div class="when">${fmt(b.start)}<small>about ${secs} s spoken</small></div>
+<div><h3>${b.cut ? `Cut ${b.cut}: ` : ""}${b.name}</h3>${b.need ? `<p class="do" style="color:var(--warn)">Skip this beat if ${b.need} isn’t working.</p>` : ""}${b.do ? `<p class="do">${b.do}</p>` : ""}<p class="say">“${b.say}”</p>${b.opt ? `<p class="alt"><b>${b.opt.label}</b>“${b.opt.text}”</p>` : ""}${b.alt ? `<p class="alt"><b>${b.alt.label}</b>“${b.alt.text}”</p>` : ""}</div>
+<div class="screen"><strong>${b.screen}</strong>${b.note ? b.note : ""}<br>${tags}</div>
+</article>`;
+}).join("");
+
+const totalWords = BEATS.reduce((n,b) => n + spoken(b), 0);
+const statusEl = document.getElementById("status");
+const idle = `Target: under 2:00 (${totalWords} words with every cut line in, about ${fmt(Math.round(totalWords/WPM*60))} spoken at ${WPM} wpm, plus typing and upload)`;
+statusEl.textContent = idle;
+
+const clock = document.getElementById("clock"), head = document.getElementById("head");
+const go = document.getElementById("go"), follow = document.getElementById("follow");
+const segs = [...bar.querySelectorAll("a.seg")], rows = [...document.querySelectorAll(".beat")];
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let elapsed = 0, startedAt = 0, running = false, tick = null, current = -1;
+
+function render() {
+  const t = running ? elapsed + (performance.now() - startedAt) / 1000 : elapsed;
+  clock.textContent = fmt(t);
+  const over = t >= TOTAL;
+  clock.classList.toggle("over", over);
+  head.style.left = `calc(${Math.min(t / TOTAL, 1) * 100}% - 1px)`;
+  let idx = BEATS.findIndex(b => t >= b.start && t < b.end);
+  if (t >= LAST) idx = BEATS.length - 1;
+  if (!running && t === 0) idx = -1;
+  if (idx !== current) {
+    current = idx;
+    segs.forEach((s, i) => s.classList.toggle("on", i === idx));
+    rows.forEach((r, i) => r.classList.toggle("now", i === idx));
+    if (idx >= 0 && running && follow.checked) rows[idx].scrollIntoView({behavior: reduce ? "auto" : "smooth", block: "center"});
+  }
+  if (over) statusEl.textContent = `Over time by ${fmt(t - TOTAL)}: cut sentence A, then the New York Fed line`;
+  else if (t >= LAST) statusEl.textContent = `In the spare seconds: ${fmt(TOTAL - t)} left`;
+  else if (idx >= 0) statusEl.textContent = `Now: ${BEATS[idx].name} (until ${fmt(BEATS[idx].end)})`;
+  else statusEl.textContent = idle;
+}
+function start() { running = true; startedAt = performance.now(); go.textContent = "Pause"; tick = setInterval(render, 200); render(); }
+function pause() { elapsed += (performance.now() - startedAt) / 1000; running = false; clearInterval(tick); go.textContent = "Resume"; render(); }
+go.addEventListener("click", () => running ? pause() : start());
+document.getElementById("reset").addEventListener("click", () => { clearInterval(tick); running = false; elapsed = 0; current = -2; go.textContent = "Start rehearsal"; render(); });
+
+document.querySelectorAll("[data-copy]").forEach(btn => btn.addEventListener("click", async () => {
+  const text = btn.dataset.copy;
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+  catch (e) {
+    const sel = getSelection(), range = document.createRange();
+    range.selectNodeContents(btn.parentElement.querySelector("code")); sel.removeAllRanges(); sel.addRange(range);
+    btn.textContent = "Selected: press Ctrl+C";
+  }
+  setTimeout(() => { btn.textContent = "Copy"; }, 2000);
+}));
+
+const KEY = "floodlease-pitch-checks";
+let saved = {};
+try { saved = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { saved = {}; }
+document.querySelectorAll(".check input").forEach(box => {
+  box.checked = !!saved[box.id];
+  box.addEventListener("change", () => { saved[box.id] = box.checked; try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {} });
+});
+render();
+}
+</script>
+</body>
+</html>

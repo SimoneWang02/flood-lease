@@ -1,28 +1,177 @@
 @import "tailwindcss";
 
+/*
+  Tokens. Blue is reserved for water: the two flood blues come from the legend of NYC DEP's
+  stormwater flood map and are used only where the page talks about flooding. Interface chrome
+  is ink on white, so a blue thing on this page always means water.
+*/
 @theme inline {
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-atkinson), system-ui, sans-serif;
+  --font-display: var(--font-overpass), var(--font-atkinson), system-ui, sans-serif;
 }
 
-html,
+@theme {
+  --color-ink: #17201c;
+  --color-ink-2: #3d4842;
+  --color-ink-3: #5b6660;
+  --color-concrete: #eef0ec;
+  --color-concrete-2: #e2e6e0;
+  --color-rule: #cfd5cd;
+
+  --color-flood-deep: #0070ff;
+  --color-flood-shallow: #73b2ff;
+  --color-flood-tint: #e8f1ff;
+
+  --color-alarm: #b42318;
+  --color-alarm-tint: #fdeceb;
+  --color-caution: #8a5300;
+  --color-caution-fill: #f2b23a;
+  --color-caution-tint: #fff3dc;
+  --color-clear: #1e6b43;
+  --color-clear-tint: #e4f2e9;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
 body {
-  height: 100%;
+  background: #fff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 1.0625rem;
+  line-height: 1.55;
 }
 
-body {
-  background: #f8fafc;
-  color: #0f172a;
-  font-family: var(--font-geist-sans), system-ui, sans-serif;
+/* Width of the text pane on wide screens; the map fills the rest. */
+@media (min-width: 64rem) {
+  :root {
+    --pane: clamp(34rem, 44vw, 43rem);
+  }
 }
 
-/* Leaflet's own outline is clipped by the rounded map frame; draw it inside instead. */
-.leaflet-container:focus-visible {
-  outline: 3px solid #2563eb;
+/*
+  The wordmark and headline stand in moving water, like a high-water line on a wall: each line's
+  lower third is flood blue with a wave on top.
+  The wave flows for under 5 s (WCAG 2.2.2), then rests; hovering the headline sets it moving again.
+  The SVG is drawn so its two ends meet, so the tile repeats without a seam.
+*/
+.waterline {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 100' preserveAspectRatio='none'%3E%3Crect width='120' height='100' fill='%2317201c'/%3E%3Cpath d='M0 57 Q15 49 30 57 T60 57 T90 57 T120 57 V100 H0Z' fill='%230070ff'/%3E%3C/svg%3E");
+  background-size: 7.5rem 100%;
+  background-repeat: repeat-x;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: tide 1.2s linear 4;
+}
+.waterline:hover {
+  animation: tide-again 1.2s linear 4;
+}
+@keyframes tide {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 7.5rem;
+  }
+}
+@keyframes tide-again {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 7.5rem;
+  }
+}
+
+.wave-flow {
+  animation: wave-slide 1.6s linear 3;
+}
+@keyframes wave-slide {
+  to {
+    transform: translateX(-40px);
+  }
+}
+
+/* Street water in the unit drawing: a wavy surface that flows along the street, then rests. */
+.street-water {
+  background-size: 2.5rem 100%;
+  background-repeat: repeat-x;
+  animation: flow 1.6s linear 3;
+}
+@keyframes flow {
+  from {
+    background-position-x: 0;
+  }
+  to {
+    background-position-x: 2.5rem;
+  }
+}
+
+@media print, (forced-colors: active) {
+  .waterline {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: CanvasText;
+  }
+}
+
+/* Drawn controls with visually hidden inputs: show keyboard focus on the drawing. */
+.floor-row:has(input:focus-visible) {
+  outline: 3px solid var(--color-ink);
   outline-offset: -3px;
+}
+.file-input:focus-visible + .file-trigger {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Numbers that line up (tables, money). */
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+/* One focus style everywhere: a thick ink outline with a white gap, visible on any surface. */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/* Leaflet's own outline is clipped by the map frame; draw it inside instead. */
+.leaflet-container:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: -3px;
+}
+
+.leaflet-container {
+  font-family: var(--font-sans);
 }
 
 /* Attribution links must not rely on color alone. */
 .leaflet-control-attribution a {
   text-decoration: underline;
+}
+
+.leaflet-touch .leaflet-bar,
+.leaflet-bar {
+  border: 2px solid var(--color-ink);
+  border-radius: 6px;
+  box-shadow: none;
+}
+.leaflet-bar a {
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
