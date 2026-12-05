@@ -1,0 +1,16 @@
+{
+    "lat": 40.708233,
+    "lon": -74.010542,
+    "coastal": {
+        "fshri": 1,
+        "ss_cur": 2,
+        "ss_50s": 2,
+        "ss_80s": 2,
+        "tid_20s": null,
+        "tid_50s": null,
+        "tid_80s": 2
+    },
+    "rainfall": {
+        "category": null
+    }
+}
