@@ -289,7 +289,7 @@ export default function Home() {
                   className={`block ${result.rainfall.category !== null ? "waterline-level" : ""}`}
                   style={
                     result.rainfall.category !== null
-                      ? { backgroundPositionY: result.rainfall.category === 2 ? "62%" : "35%" }
+                      ? { backgroundPositionY: result.rainfall.category === 2 ? "54%" : "35%" }
                       : undefined
                   }
                 >

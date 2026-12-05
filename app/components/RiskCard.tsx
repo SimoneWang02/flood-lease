@@ -5,6 +5,7 @@ import { Section, Verdict } from "./ui";
 
 export function RainSection({ category, floor }: { category: number | null; floor: Floor | null }) {
   const v = rainVerdict(category, floor);
+  const legalization = category !== null && isBasement(floor);
   const body =
     category === 2
       ? "In a heavy rainstorm, the city's model shows water a foot or more deep, spread across connected streets, within about 100 feet of this spot."
@@ -20,18 +21,25 @@ export function RainSection({ category, floor }: { category: number | null; floo
           A storm of about 2 inches of rain an hour, at today&apos;s sea level, checked within 30 m (about 100 feet) of
           the point. Approximate: it shows the street, not your building. Source: NYC Stormwater Flood Maps, moderate
           scenario.
+          {legalization && (
+            <>
+              {" "}
+              Basement legalization: Department of Buildings proposed rule (Dec 3, 2026) under Local Law 126 of 2024.
+              Approximate: we use this stormwater map in place of the city&apos;s official 10-year rainfall flood area,
+              which isn&apos;t published as open data.
+            </>
+          )}
         </>
       }
     >
       <div className="max-w-prose">
           <Verdict tone={v.tone}>{v.headline}</Verdict>
           <p className="mt-2 text-ink-2">{body}</p>
-          {category !== null && isBasement(floor) && (
+          {legalization && (
             <p className="mt-3 text-ink-2">
-              <strong className="text-ink">Legalization:</strong> the city&apos;s proposed path to make basement
-              apartments legal (DOB rule, Dec 3, 2026) leaves out units in flood areas like this one, under Local Law
-              126 of 2024. This {floor} may not qualify. Approximate: we use the stormwater map in place of the
-              city&apos;s official 10-year rainfall flood area, which isn&apos;t published as open data.
+              <strong className="text-ink">It may never become a legal apartment.</strong> The city&apos;s plan to make
+              basement apartments legal leaves out places that flood like this one. For advice on your rights as a
+              tenant, call 311 and ask for the Tenant Helpline.
             </p>
           )}
           {category !== null && floor === null && (

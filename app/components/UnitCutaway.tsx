@@ -104,6 +104,8 @@ export default function UnitCutaway({
   hasResult: boolean;
 }) {
   const name = useId();
+  // The stacked list shown under large text is its own radio group, so the two never fight.
+  const listName = useId();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const readingId = `${uid}-reading`;
 
@@ -137,159 +139,212 @@ export default function UnitCutaway({
   return (
     <fieldset aria-describedby={r ? readingId : undefined}>
       <legend className="font-display text-xl font-extrabold">Which floor is the apartment on?</legend>
-      <p className="mt-1 text-ink-2">Choose it in the drawing. Basements and cellars face the most danger in heavy rain.</p>
+      {/* A size container in rem: when someone enlarges text, the labels on the drawing no longer fit, so
+          they give way to a stacked list of the same choices under it (see the @max-[16rem] variants). */}
+      <div className="@container">
+        <p className="mt-1 text-ink-2">
+          <span className="@max-[16rem]:hidden">Choose it in the drawing.</span>
+          <span className="hidden @max-[16rem]:inline">Choose it from the list under the drawing.</span> Basements and
+          cellars face the most danger in heavy rain.
+        </p>
+        <div className="relative mx-auto mt-4 w-full max-w-[30rem]" style={{ aspectRatio: `${VW} / ${VH}` }}>
+          <svg viewBox={`0 0 ${VW} ${VH}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
+            <defs>
+              <pattern id={`${uid}-hatch`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <rect width="8" height="8" fill="var(--color-concrete)" />
+                <line x1="0" y1="0" x2="0" y2="8" stroke="var(--color-concrete-2)" strokeWidth="3" />
+              </pattern>
+              <pattern id={`${uid}-wet`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
+                <rect width="7" height="7" fill={FLOOD_COLORS.nuisance} fillOpacity="0.5" />
+                <line x1="0" y1="0" x2="0" y2="7" stroke={FLOOD_COLORS.deep} strokeWidth="2" strokeOpacity="0.55" />
+              </pattern>
+              <clipPath id={`${uid}-outside`}>
+                <rect x="0" y="0" width={X0} height={VH} />
+                <rect x={X1} y="0" width={VW - X1} height={VH} />
+              </clipPath>
+            </defs>
 
-      <div className="relative mx-auto mt-4 w-full max-w-[30rem]" style={{ aspectRatio: `${VW} / ${VH}` }}>
-        <svg viewBox={`0 0 ${VW} ${VH}`} className="absolute inset-0 h-full w-full" aria-hidden="true">
-          <defs>
-            <pattern id={`${uid}-hatch`} width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
-              <rect width="8" height="8" fill="var(--color-concrete)" />
-              <line x1="0" y1="0" x2="0" y2="8" stroke="var(--color-concrete-2)" strokeWidth="3" />
-            </pattern>
-            <pattern id={`${uid}-wet`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-              <rect width="7" height="7" fill={FLOOD_COLORS.nuisance} fillOpacity="0.5" />
-              <line x1="0" y1="0" x2="0" y2="7" stroke={FLOOD_COLORS.deep} strokeWidth="2" strokeOpacity="0.55" />
-            </pattern>
-            <clipPath id={`${uid}-outside`}>
-              <rect x="0" y="0" width={X0} height={VH} />
-              <rect x={X1} y="0" width={VW - X1} height={VH} />
-            </clipPath>
-          </defs>
+            <rect x={X0} y={ROWS.upper[0]} width={X1 - X0} height={ROWS.cellar[1] - ROWS.upper[0]} fill="#fff" />
 
-          <rect x={X0} y={ROWS.upper[0]} width={X1 - X0} height={ROWS.cellar[1] - ROWS.upper[0]} fill="#fff" />
+            {shade && (
+              <rect
+                x={X0}
+                y={shade.top}
+                width={X1 - X0}
+                height={shade.bottom - shade.top}
+                fill={`url(#${uid}-wet)`}
+                className={`transition-opacity delay-700 duration-500 ${risen ? "opacity-100" : "opacity-0"}`}
+              />
+            )}
 
-          {shade && (
+            {wet && (
+              <g clipPath={`url(#${uid}-outside)`}>
+                <g
+                  className="transition-transform duration-[900ms] ease-out"
+                  style={{ transform: `translateY(${risen ? 0 : depth + CREST + 2}px)` }}
+                >
+                  <path d={wavePath(surface - CREST)} fill={color} className="wave-flow" />
+                </g>
+              </g>
+            )}
+
+            <path
+              d={`M 0 ${STREET} H ${X0} V ${VH} H 0 Z M ${X1} ${STREET} H ${AREA.x0} V ${AREA.bottom} H ${AREA.x1} V ${STREET} H ${VW} V ${VH} H ${X1} Z`}
+              fill={`url(#${uid}-hatch)`}
+            />
+            <path
+              d={`M 0 ${STREET} H ${X0} M ${X1} ${STREET} H ${AREA.x0} V ${AREA.bottom} H ${AREA.x1} V ${STREET} H ${VW}`}
+              fill="none"
+              stroke="var(--color-ink)"
+              strokeWidth="3"
+            />
+            <path
+              d={`M ${AREA.x0} ${STREET - 16} H ${AREA.x1 + 2} M ${AREA.x0 + 2} ${STREET - 16} V ${STREET} M ${AREA.x0 + 15} ${STREET - 16} V ${STREET} M ${AREA.x1} ${STREET - 16} V ${STREET}`}
+              stroke="var(--color-ink)"
+              strokeWidth="1.5"
+            />
+
+            {/* Ground under the building, so it sits in the earth rather than floating. */}
+            <rect x={X0} y={ROWS.cellar[1]} width={X1 - X0} height={VH - ROWS.cellar[1]} fill={`url(#${uid}-hatch)`} />
+            <path d={stoop} fill="var(--color-concrete-2)" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" />
+            <path
+              d={`M 34 ${STREET - 22} L ${X0 - 10} ${ROWS.ground[1] - 22} H ${X0}`}
+              fill="none"
+              stroke="var(--color-ink)"
+              strokeWidth="1.5"
+            />
+
             <rect
               x={X0}
-              y={shade.top}
+              y={ROWS.upper[0]}
               width={X1 - X0}
-              height={shade.bottom - shade.top}
-              fill={`url(#${uid}-wet)`}
-              className={`transition-opacity delay-700 duration-500 ${risen ? "opacity-100" : "opacity-0"}`}
+              height={ROWS.cellar[1] - ROWS.upper[0]}
+              fill="none"
+              stroke="var(--color-ink)"
+              strokeWidth="3"
             />
-          )}
+            {ORDER.slice(1).map((f) => (
+              <line key={f} x1={X0} x2={X1} y1={ROWS[f][0]} y2={ROWS[f][0]} stroke="var(--color-ink)" strokeWidth="2" />
+            ))}
+            <rect x={X0 - 9} y={12} width={X1 - X0 + 18} height={12} fill="var(--color-ink)" />
 
-          {wet && (
-            <g clipPath={`url(#${uid}-outside)`}>
-              <g
-                className="transition-transform duration-[900ms] ease-out"
-                style={{ transform: `translateY(${risen ? 0 : depth + CREST + 2}px)` }}
+            <Window x={X0} y={40} />
+            <Window x={X1} y={40} />
+            <Window x={X1} y={108} />
+            <rect x={X0 - 4} y={ROWS.ground[1] - 46} width={8} height={46} fill="#fff" stroke="var(--color-ink)" strokeWidth={1.5} />
+            <Window x={X1} y={STREET - 20} h={36} />
+
+            {floor && (
+              <rect
+                x={X0 + 4}
+                y={ROWS[floor][0] + 4}
+                width={X1 - X0 - 8}
+                height={ROWS[floor][1] - ROWS[floor][0] - 8}
+                fill="none"
+                stroke="var(--color-ink)"
+                strokeWidth="3.5"
+              />
+            )}
+
+            {below && (
+              <line
+                x1={X0}
+                x2={X1}
+                y1={surface}
+                y2={surface}
+                stroke={FLOOD_COLORS.deep}
+                strokeWidth="2.5"
+                strokeDasharray="7 5"
+                className={`transition-opacity delay-700 duration-500 ${risen ? "opacity-100" : "opacity-0"}`}
+              />
+            )}
+          </svg>
+
+          {ORDER.map((f) => {
+            const [top, bottom] = ROWS[f];
+            const selected = floor === f;
+            return (
+              <label
+                key={f}
+                className={`floor-row absolute flex cursor-pointer flex-col justify-center px-[4%] leading-tight @max-[16rem]:hidden ${
+                  selected ? "" : "hover:bg-concrete/70"
+                }`}
+                style={{
+                  left: pct(X0 + 2, VW),
+                  width: pct(X1 - X0 - 4, VW),
+                  top: pct(top + 1, VH),
+                  height: pct(bottom - top - 2, VH),
+                }}
               >
-                <path d={wavePath(surface - CREST)} fill={color} className="wave-flow" />
-              </g>
-            </g>
-          )}
-
-          <path
-            d={`M 0 ${STREET} H ${X0} V ${VH} H 0 Z M ${X1} ${STREET} H ${AREA.x0} V ${AREA.bottom} H ${AREA.x1} V ${STREET} H ${VW} V ${VH} H ${X1} Z`}
-            fill={`url(#${uid}-hatch)`}
-          />
-          <path
-            d={`M 0 ${STREET} H ${X0} M ${X1} ${STREET} H ${AREA.x0} V ${AREA.bottom} H ${AREA.x1} V ${STREET} H ${VW}`}
-            fill="none"
-            stroke="var(--color-ink)"
-            strokeWidth="3"
-          />
-          <path
-            d={`M ${AREA.x0} ${STREET - 16} H ${AREA.x1 + 2} M ${AREA.x0 + 2} ${STREET - 16} V ${STREET} M ${AREA.x0 + 15} ${STREET - 16} V ${STREET} M ${AREA.x1} ${STREET - 16} V ${STREET}`}
-            stroke="var(--color-ink)"
-            strokeWidth="1.5"
-          />
-
-          {/* Ground under the building, so it sits in the earth rather than floating. */}
-          <rect x={X0} y={ROWS.cellar[1]} width={X1 - X0} height={VH - ROWS.cellar[1]} fill={`url(#${uid}-hatch)`} />
-          <path d={stoop} fill="var(--color-concrete-2)" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" />
-          <path
-            d={`M 34 ${STREET - 22} L ${X0 - 10} ${ROWS.ground[1] - 22} H ${X0}`}
-            fill="none"
-            stroke="var(--color-ink)"
-            strokeWidth="1.5"
-          />
-
-          <rect
-            x={X0}
-            y={ROWS.upper[0]}
-            width={X1 - X0}
-            height={ROWS.cellar[1] - ROWS.upper[0]}
-            fill="none"
-            stroke="var(--color-ink)"
-            strokeWidth="3"
-          />
-          {ORDER.slice(1).map((f) => (
-            <line key={f} x1={X0} x2={X1} y1={ROWS[f][0]} y2={ROWS[f][0]} stroke="var(--color-ink)" strokeWidth="2" />
-          ))}
-          <rect x={X0 - 9} y={12} width={X1 - X0 + 18} height={12} fill="var(--color-ink)" />
-
-          <Window x={X0} y={40} />
-          <Window x={X1} y={40} />
-          <Window x={X1} y={108} />
-          <rect x={X0 - 4} y={ROWS.ground[1] - 46} width={8} height={46} fill="#fff" stroke="var(--color-ink)" strokeWidth={1.5} />
-          <Window x={X1} y={STREET - 20} h={36} />
-
-          {below && (
-            <line
-              x1={X0}
-              x2={X1}
-              y1={surface}
-              y2={surface}
-              stroke={FLOOD_COLORS.deep}
-              strokeWidth="2.5"
-              strokeDasharray="7 5"
-              className={`transition-opacity delay-700 duration-500 ${risen ? "opacity-100" : "opacity-0"}`}
-            />
-          )}
-        </svg>
-
-        {ORDER.map((f) => {
-          const [top, bottom] = ROWS[f];
-          const selected = floor === f;
-          return (
-            <label
-              key={f}
-              className={`floor-row absolute flex cursor-pointer flex-col justify-center px-[3%] leading-tight ${
-                selected ? "outline outline-[3px] -outline-offset-[5px] outline-ink" : "hover:bg-concrete/70"
-              }`}
-              style={{
-                left: pct(X0 + 2, VW),
-                width: pct(X1 - X0 - 4, VW),
-                top: pct(top + 1, VH),
-                height: pct(bottom - top - 2, VH),
-              }}
-            >
-              <input type="radio" name={name} value={f} checked={selected} onChange={() => onFloor(f)} className="sr-only" />
-              <span className="flex items-center gap-2">
-                <span className="-mx-1 rounded-sm bg-white/90 px-1 font-bold">{NAMES[f].name}</span>
-                {selected && <span className="rounded-sm bg-ink px-1.5 py-px text-xs font-bold text-white">Your unit</span>}
-              </span>
-              {/* Once the water line runs through the chosen unit, the note would only cover it. */}
-              {NAMES[f].note && !(selected && below) && (
-                <span className="-mx-1 self-start rounded-sm bg-white/90 px-1 text-sm text-ink-2 max-[380px]:text-xs">
-                  {NAMES[f].note}
+                <input type="radio" name={name} value={f} checked={selected} onChange={() => onFloor(f)} className="sr-only" />
+                <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="-mx-1 rounded-sm bg-white/90 px-1 font-bold">{NAMES[f].name}</span>
+                  {selected && (
+                    <span className="whitespace-nowrap rounded-sm bg-ink px-1.5 py-px text-xs font-bold text-white">Your unit</span>
+                  )}
                 </span>
-              )}
-            </label>
-          );
-        })}
+                {/* Once the water line runs through the chosen unit, the note would only cover it. */}
+                {NAMES[f].note && !(selected && below) && (
+                  <span
+                    className={`-mx-1 self-start rounded-sm bg-white/90 px-1 text-sm text-ink-2 max-[380px]:text-xs ${
+                      selected ? "@max-[20rem]:hidden" : ""
+                    }`}
+                  >
+                    {NAMES[f].note}
+                  </span>
+                )}
+              </label>
+            );
+          })}
 
+        </div>
+
+        {wet && (
+          <p className="mx-auto mt-2 flex max-w-[30rem] items-start gap-2.5 text-ink">
+            <span aria-hidden="true" className="mt-[0.3em] h-3.5 w-5 shrink-0 rounded-[2px]" style={{ background: color }} />
+            <span>
+              Street water in heavy rain: <strong>{DEPTH_WORDS[category]}</strong>
+            </span>
+          </p>
+        )}
+
+        {/* Large text: the same choices as a stacked list. */}
+        <div className="mt-3 hidden space-y-2 @max-[16rem]:block">
+          {[...ORDER, null].map((f) => {
+            const selected = floor === f;
+            return (
+              <label
+                key={f ?? "unsure"}
+                className={`flex cursor-pointer items-start gap-3 rounded-md border-2 px-3 py-2 has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink ${
+                  selected ? "border-ink bg-concrete" : "border-ink-3"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={listName}
+                  value={f ?? ""}
+                  checked={selected}
+                  onChange={() => onFloor(f)}
+                  className="mt-1.5 h-4 w-4 shrink-0 accent-[var(--color-ink)]"
+                />
+                <span>
+                  <span className="font-bold">{f ? NAMES[f].name : "Not sure"}</span>
+                  {f && NAMES[f].note && <span className="block text-ink-2">{NAMES[f].note}</span>}
+                </span>
+              </label>
+            );
+          })}
+        </div>
+
+        <label
+          className={`mt-3 inline-flex cursor-pointer items-center rounded-md border-2 px-3 py-1.5 font-bold @max-[16rem]:hidden ${
+            floor === null ? "border-ink bg-ink text-white" : "border-ink-3 text-ink-2 hover:border-ink hover:text-ink"
+          } has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink`}
+        >
+          <input type="radio" name={name} value="" checked={floor === null} onChange={() => onFloor(null)} className="sr-only" />
+          Not sure
+        </label>
       </div>
-
-      {wet && (
-        <p className="mx-auto mt-2 flex max-w-[30rem] items-start gap-2.5 text-ink">
-          <span aria-hidden="true" className="mt-[0.3em] h-3.5 w-5 shrink-0 rounded-[2px]" style={{ background: color }} />
-          <span>
-            Street water in heavy rain: <strong>{DEPTH_WORDS[category]}</strong>
-          </span>
-        </p>
-      )}
-
-      <label
-        className={`mt-3 inline-flex cursor-pointer items-center rounded-md border-2 px-3 py-1.5 font-bold ${
-          floor === null ? "border-ink bg-ink text-white" : "border-ink-3 text-ink-2 hover:border-ink hover:text-ink"
-        } has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink`}
-      >
-        <input type="radio" name={name} value="" checked={floor === null} onChange={() => onFloor(null)} className="sr-only" />
-        Not sure
-      </label>
 
       <div id={readingId} aria-live="polite" className="mt-4 max-w-prose">
         {r ? (
