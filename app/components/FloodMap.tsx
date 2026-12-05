@@ -82,9 +82,20 @@ export default function FloodMap({ point, pending, onPick }: Props) {
   // one-finger swipes scroll the page instead of the map. This component renders only in the browser.
   const [touch] = useState(() => window.matchMedia("(pointer: coarse)").matches);
   const [proposed, setProposed] = useState<Point | null>(null);
+  // One finger scrolls the page; Leaflet's pinch handler still moves the map with two fingers. Say so
+  // when someone tries to drag with one.
+  const [hint, setHint] = useState(false);
+  useEffect(() => {
+    if (!hint) return;
+    const t = window.setTimeout(() => setHint(false), 1800);
+    return () => window.clearTimeout(t);
+  }, [hint]);
 
   return (
-    <div className="relative h-full w-full">
+    <div
+      className="relative h-full w-full"
+      onTouchMove={touch ? (e) => e.touches.length === 1 && setHint(true) : undefined}
+    >
       <MapContainer
         center={START_CENTER}
         zoom={START_ZOOM}
@@ -107,6 +118,15 @@ export default function FloodMap({ point, pending, onPick }: Props) {
         )}
         {proposed && <Ring center={proposed} dashed />}
       </MapContainer>
+
+      {hint && !proposed && (
+        <p
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-[1000] grid place-items-center bg-ink/55 px-6 text-center font-bold text-white"
+        >
+          Use two fingers to move the map. Tap to pick a spot.
+        </p>
+      )}
 
       {proposed && (
         <div className="absolute inset-x-3 bottom-8 z-[1000] flex gap-2">

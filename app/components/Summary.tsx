@@ -33,7 +33,16 @@ export default function Summary({
 
   const rows: Row[] = [
     { href: "#rain", topic: "Heavy rain", tone: rain.tone, text: rain.headline },
-    { href: "#lease", topic: "Your lease", tone: leaseV.tone, text: leaseV.headline },
+    {
+      href: "#lease",
+      topic: "Your lease",
+      tone: leaseV.tone,
+      // The most useful lease finding: "not in a floodplain" is true of the sea, not of rain.
+      text:
+        lease && leaseContradicts(lease, risk) && risk.rainfall.category !== null
+          ? `Says it's not in a floodplain, but that covers the sea, not rain. ${leaseV.headline}`
+          : leaseV.headline,
+    },
     { href: "#pipe", topic: "Water pipe", tone: pipe.tone, text: pipe.headline },
     { href: "#sea", topic: "The sea", tone: sea.tone, text: sea.headline },
     { href: "#insurance", topic: "Insurance", tone: ins.tone, text: ins.headline },
@@ -126,15 +135,20 @@ export default function Summary({
 
       {steps.length > 0 && (
         <>
-          <h3 className="mt-5 font-display text-lg font-extrabold">What to do</h3>
-          <ul className="mt-2 space-y-2">
-            {steps.map((s) => (
+          <h3 className="mt-5 font-display text-lg font-extrabold">What to do, most urgent first</h3>
+          <ol className="mt-2 space-y-2.5">
+            {steps.map((s, i) => (
               <li key={s.key} className="flex gap-3">
-                <span aria-hidden="true" className="mt-[0.45rem] h-3 w-3 shrink-0 rounded-[2px] border-2 border-ink" />
+                <span
+                  aria-hidden="true"
+                  className="tnum mt-px grid h-6 w-6 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-white"
+                >
+                  {i + 1}
+                </span>
                 <span>{s.body}</span>
               </li>
             ))}
-          </ul>
+          </ol>
         </>
       )}
     </section>

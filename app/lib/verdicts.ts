@@ -12,10 +12,10 @@ export function rainVerdict(category: number | null, floor: Floor | null): Verdi
   if (category === 2) {
     return {
       tone: floor === null || isBasement(floor) ? "alarm" : "caution",
-      headline: "Deep flooding nearby in heavy rain (1 ft or more)",
+      headline: "Deep flooding nearby in heavy rain (1 foot or more)",
     };
   }
-  if (category === 1) return { tone: "caution", headline: "Shallow street flooding nearby in heavy rain (4 in to 1 ft)" };
+  if (category === 1) return { tone: "caution", headline: "Shallow street flooding nearby in heavy rain (4 inches to 1 foot)" };
   return { tone: "clear", headline: "No street flooding shown nearby in the city's heavy-rain model" };
 }
 

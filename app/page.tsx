@@ -26,9 +26,9 @@ type Lookup = { status: number; source: string | null; body: unknown; query: Ris
 
 const FLOORS: Floor[] = ["basement", "cellar", "ground", "upper"];
 const EXAMPLES: { label: string; address: string; floor: Floor }[] = [
-  { label: "A basement in Hollis, Queens", address: "90-20 183rd St, Hollis, Queens", floor: "basement" },
-  { label: "An upper floor in Forest Hills", address: "110-11 Queens Blvd, Forest Hills, Queens", floor: "upper" },
-  { label: "Near the water in Lower Manhattan", address: "120 Broadway, Manhattan", floor: "ground" },
+  { label: "Basement in Hollis", address: "90-20 183rd St, Hollis, Queens", floor: "basement" },
+  { label: "Upper floor in Forest Hills", address: "110-11 Queens Blvd, Forest Hills, Queens", floor: "upper" },
+  { label: "Lower Manhattan waterfront", address: "120 Broadway, Manhattan", floor: "ground" },
 ];
 const ERROR_ID = "lookup-error";
 
@@ -65,21 +65,55 @@ function MapLegend({ showRing, className, compact }: { showRing: boolean; classN
       ) : (
         <>
           <p className="font-bold leading-tight">Heavy-rain flooding</p>
-          <p className="text-xs text-ink-3">City model, about 2 in of rain an hour</p>
+          <p className="text-xs text-ink-3">City model, about 2 inches of rain an hour</p>
         </>
       )}
       <p className={`flex items-center gap-2 ${compact ? "" : "mt-1.5"}`}>
-        <span aria-hidden="true" className="h-3 w-4 rounded-[2px]" style={{ background: FLOOD_COLORS.nuisance }} />4 in to 1 ft
+        <span aria-hidden="true" className="h-3 w-4 rounded-[2px]" style={{ background: FLOOD_COLORS.nuisance }} />4 inches to 1 foot
       </p>
       <p className={`flex items-center gap-2 ${compact ? "" : "mt-0.5"}`}>
-        <span aria-hidden="true" className="h-3 w-4 rounded-[2px]" style={{ background: FLOOD_COLORS.deep }} />1 ft or more
+        <span aria-hidden="true" className="h-3 w-4 rounded-[2px]" style={{ background: FLOOD_COLORS.deep }} />1 foot or more
       </p>
       {showRing && (
         <p className={`flex items-center gap-2 ${compact ? "" : "mt-0.5"}`}>
           <span aria-hidden="true" className="h-3.5 w-3.5 rounded-full border-[3px] border-ink" />
-          Area checked (100 ft)
+          Area checked (100 feet)
         </p>
       )}
+    </div>
+  );
+}
+
+// Copy a link to this report (the URL holds the address and floor), or print it for legal aid.
+function ShareBar() {
+  const [copied, setCopied] = useState("");
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2 print:hidden">
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            setCopied("Link copied");
+          } catch {
+            setCopied("Copy didn't work. Copy the address bar instead.");
+          }
+          window.setTimeout(() => setCopied(""), 3000);
+        }}
+        className="rounded-md border-2 border-ink-3 px-3 py-1.5 text-sm font-bold text-ink hover:border-ink"
+      >
+        Copy link to this report
+      </button>
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className="rounded-md border-2 border-ink-3 px-3 py-1.5 text-sm font-bold text-ink hover:border-ink"
+      >
+        Print
+      </button>
+      <span role="status" className="text-sm text-ink-2">
+        {copied}
+      </span>
     </div>
   );
 }
@@ -202,7 +236,7 @@ export default function Home() {
             flood disclosure New York law requires.
           </p>
 
-          <div className="mt-6">
+          <div className="mt-6 print:hidden">
             <AddressSearch
               value={text}
               onChange={setText}
@@ -216,9 +250,9 @@ export default function Home() {
           </p>
 
           {idle && (
-            <div className="mt-8">
-              <p className="font-bold">Or try an example</p>
-              <ul className="mt-2 flex flex-wrap gap-2">
+            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
+              <p className="text-ink-2">Or try:</p>
+              <ul className="flex flex-wrap gap-2">
                 {EXAMPLES.map((ex) => (
                   <li key={ex.address}>
                     <button
@@ -228,32 +262,13 @@ export default function Home() {
                         setFloor(ex.floor);
                         void check({ address: ex.address }, "focus");
                       }}
-                      className={BTN_SECONDARY}
+                      className="rounded-md border-2 border-ink-3 px-3 py-1.5 text-sm font-bold text-ink hover:border-ink"
                     >
                       {ex.label}
                     </button>
                   </li>
                 ))}
               </ul>
-
-              <div className="mt-10 grid gap-6 sm:grid-cols-3">
-                <p>
-                  <strong className="block font-display text-lg">Flooding</strong>
-                  <span className="text-ink-2">From heavy rain on the street, and from the sea now and in future decades.</span>
-                </p>
-                <p>
-                  <strong className="block font-display text-lg">Lead pipes</strong>
-                  <span className="text-ink-2">What the city&apos;s records say about the pipe that brings water in.</span>
-                </p>
-                <p>
-                  <strong className="block font-display text-lg">Your lease</strong>
-                  <span className="text-ink-2">Whether it has the five flood disclosures required since June 2023.</span>
-                </p>
-              </div>
-              <p className="mt-8 max-w-prose border-l-4 border-flood-deep pl-4 text-ink-2">
-                In the remnants of Hurricane Ida in 2021, 11 of the 13 people who died in New York City were in
-                basement apartments.
-              </p>
             </div>
           )}
 
@@ -282,7 +297,18 @@ export default function Home() {
                 tabIndex={-1}
                 className="scroll-mt-4 font-display text-[2rem] font-black leading-tight tracking-tight focus:outline-none"
               >
-                {shownLabel}
+                {/* The address stands in water as deep as the model shows: none, shallow or deep. */}
+                <span
+                  key={`${shownLabel}-${result.rainfall.category}`}
+                  className={result.rainfall.category !== null ? "waterline-level" : undefined}
+                  style={
+                    result.rainfall.category !== null
+                      ? { backgroundPositionY: result.rainfall.category === 2 ? "46%" : "30%" }
+                      : undefined
+                  }
+                >
+                  {shownLabel}
+                </span>
               </h2>
               <p className="mt-1 text-sm text-ink-3">
                 {lookup?.source === "fallback"
@@ -290,12 +316,23 @@ export default function Home() {
                   : "From live city data."}{" "}
                 Wrong spot? Pick the right one on the map.
               </p>
+              <ShareBar />
             </div>
           )}
 
+          {/* The floor picker: dry until there's a result, then the street water rises against it. */}
+          <div className={`mt-10 transition-opacity ${loading && result ? "opacity-50" : ""}`}>
+            <UnitCutaway
+              floor={floor}
+              onFloor={setFloor}
+              category={result && !failed ? result.rainfall.category : null}
+              hasResult={!!result && !failed}
+            />
+          </div>
+
           {/* One map. On phones it sits in the flow under the address; on wide screens it fills the right side. */}
           <div
-            className={`relative mt-6 h-60 overflow-hidden rounded-md border-2 border-ink sm:h-80 lg:fixed lg:inset-y-0 lg:right-0 lg:left-[var(--pane)] lg:mt-0 lg:h-auto lg:rounded-none lg:border-0 lg:border-l lg:border-rule ${
+            className={`relative mt-6 h-60 overflow-hidden rounded-md border-2 border-ink print:hidden sm:h-80 lg:fixed lg:inset-y-0 lg:right-0 lg:left-[var(--pane)] lg:mt-0 lg:h-auto lg:rounded-none lg:border-0 lg:border-l lg:border-rule ${
               idle ? "max-lg:mt-10" : ""
             }`}
           >
@@ -308,11 +345,10 @@ export default function Home() {
             )}
           </div>
 
-          <MapLegend showRing={mapPoint !== null} className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:hidden" compact />
+          <MapLegend showRing={mapPoint !== null} className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm lg:hidden print:hidden" compact />
 
           {result && !failed && (
             <div className={`mt-10 space-y-12 transition-opacity ${loading ? "opacity-50" : ""}`}>
-              <UnitCutaway floor={floor} onFloor={setFloor} category={result.rainfall.category} hasResult />
               <BasementBanner floor={floor} risk={result} />
               <Summary risk={result} floor={floor} rent={rent} lease={lease.audit} leaseLoading={lease.loading} />
               <RainSection category={result.rainfall.category} floor={floor} />

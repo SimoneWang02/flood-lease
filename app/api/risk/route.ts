@@ -10,7 +10,9 @@ const STORMWATER_URL =
   "https://services2.arcgis.com/IsDCghZ73NgoYoz5/ArcGIS/rest/services/Moderate_Current_Sea_Levels/FeatureServer/0/query";
 
 const TIER_FIELDS = ["ss_cur", "ss_50s", "ss_80s", "tid_20s", "tid_50s", "tid_80s"] as const;
-const UPSTREAM_TIMEOUT_MS = 5000;
+// NYC Open Data spatial queries vary from 0.2 s to 8+ s on the same input (measured 2026-12-05),
+// so a tight timeout fails lookups that would have succeeded a few seconds later.
+const UPSTREAM_TIMEOUT_MS = 12000;
 const MAX_ADDRESS_LENGTH = 200;
 // Rough NYC bounding box, used to reject map clicks outside the city.
 const NYC_BOUNDS = { minLat: 40.49, maxLat: 40.92, minLon: -74.27, maxLon: -73.68 };

@@ -44,10 +44,10 @@ export function riskReason(risk: RiskResult | null): string {
   if (!risk) return "There is no city flood data for this spot.";
   const tiers = coastalTiers(risk);
   const rain = risk.rainfall.category;
-  if (rain === 2) return "The city's stormwater model shows deep flooding (1 ft or more) near this spot in heavy rain.";
+  if (rain === 2) return "The city's stormwater model shows deep flooding (1 foot or more) near this spot in heavy rain.";
   if (tiers.some((t) => t >= 4))
     return "The city's coastal flood index puts this area in a high storm-surge or high-tide tier, now or in a future scenario.";
-  if (rain === 1) return "The city's stormwater model shows shallow street flooding (4 in to 1 ft) near this spot in heavy rain.";
+  if (rain === 1) return "The city's stormwater model shows shallow street flooding (4 inches to 1 foot) near this spot in heavy rain.";
   if (tiers.length > 0)
     return "The city's coastal flood index shows some storm-surge or high-tide exposure here, now or in a future scenario.";
   return "Neither the city's stormwater model nor its coastal flood index shows flooding here.";

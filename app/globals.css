@@ -97,6 +97,31 @@ body {
   }
 }
 
+/*
+  The result's address stands in water as deep as the model shows. The tile is two line-heights
+  tall with the waterline at its middle, so background-position-y sets the level: 0% is dry, and the
+  inline style on the element sets how far the water rises.
+*/
+.waterline-level {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 200' preserveAspectRatio='none'%3E%3Crect width='120' height='200' fill='%2317201c'/%3E%3Cpath d='M0 100 Q15 92 30 100 T60 100 T90 100 T120 100 V200 H0Z' fill='%230070ff'/%3E%3C/svg%3E");
+  background-size: 7.5rem 200%;
+  background-repeat: repeat-x;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation:
+    rise 1.4s ease-out 0.2s both,
+    tide 1.2s linear 4;
+}
+@keyframes rise {
+  from {
+    background-position-y: 0%;
+  }
+}
+
 /* Street water in the unit drawing: a wavy surface that flows along the street, then rests. */
 .street-water {
   background-size: 2.5rem 100%;
@@ -113,7 +138,8 @@ body {
 }
 
 @media print, (forced-colors: active) {
-  .waterline {
+  .waterline,
+  .waterline-level {
     background: none;
     color: CanvasText;
     -webkit-text-fill-color: CanvasText;
@@ -131,7 +157,10 @@ body {
 }
 
 /* Numbers that line up (tables, money). */
+/* Numbers and typed addresses use the display face, whose zero isn't slashed, so "90-20" looks the
+   same in the input, the heading and the body. */
 .tnum {
+  font-family: var(--font-display);
   font-variant-numeric: tabular-nums;
 }
 

@@ -6,17 +6,17 @@ export function RainSection({ category, floor }: { category: number | null; floo
   const v = rainVerdict(category, floor);
   const body =
     category === 2
-      ? "In a heavy rainstorm, the city's model shows water a foot or more deep, spread across connected streets, within about 100 ft of this spot."
+      ? "In a heavy rainstorm, the city's model shows water a foot or more deep, spread across connected streets, within about 100 feet of this spot."
       : category === 1
-        ? "In a heavy rainstorm, the city's model shows shallow water on the street within about 100 ft of this spot."
-        : "The model shows no street flooding within about 100 ft. That's not a guarantee: heavier rain can flood any part of the city, especially basements.";
+        ? "In a heavy rainstorm, the city's model shows shallow water on the street within about 100 feet of this spot."
+        : "The model shows no street flooding within about 100 feet. That's not a guarantee: heavier rain can flood any part of the city, especially basements.";
   return (
     <Section
       id="rain"
       title="Heavy rain"
       source={
         <>
-          A storm of about 2 inches of rain an hour, at today&apos;s sea level, checked within 30 m (about 100 ft) of
+          A storm of about 2 inches of rain an hour, at today&apos;s sea level, checked within 30 m (about 100 feet) of
           the point. Approximate: it shows the street, not your building. Source: NYC Stormwater Flood Maps, moderate
           scenario.
         </>
@@ -77,7 +77,8 @@ export function SeaSection({ coastal }: { coastal: RiskResult["coastal"] }) {
       title="Flooding from the sea"
       source={
         <>
-          Scores are for the census tract, not your building. Source: NYC Flood Vulnerability Index, based on FEMA
+          Scores are for the census tract, not your building. The map shows rain flooding only. Source: NYC Flood
+          Vulnerability Index, based on FEMA
           preliminary flood maps and the NPCC&apos;s future floodplains.
         </>
       }
@@ -122,7 +123,8 @@ export function SeaSection({ coastal }: { coastal: RiskResult["coastal"] }) {
       ) : (
         <p className="mt-2 max-w-prose text-ink-2">Storm surge and high-tide flooding don&apos;t reach this area in any city scenario.</p>
       )}
-      <RecoveryNote fshri={coastal.fshri} />
+      {/* Recovery difficulty only matters where the sea reaches; elsewhere it reads as a false alarm. */}
+      {exposed && <RecoveryNote fshri={coastal.fshri} />}
     </Section>
   );
 }

@@ -41,12 +41,13 @@ const AREA = { x0: X1 + 4, x1: X1 + 34, bottom: STREET + 26 };
 // Drawn water depth. A storey is drawn about 68 units for about 10 ft, so 1 ft is about 7.
 const DEPTH: Record<number, number> = { 1: 6, 2: 14 };
 const CREST = 4;
+const DEPTH_WORDS: Record<number, string> = { 1: "4 inches to 1 foot deep", 2: "1 foot deep or more" };
 
 const pct = (v: number, of: number) => `${(v / of) * 100}%`;
 
 function reading(category: number | null, floor: Floor | null): { tone: Tone; title?: string; text: string } {
   if (category === null) {
-    return { tone: "clear", text: "The city's heavy-rain model shows no street flooding within about 100 ft." };
+    return { tone: "clear", text: "The city's heavy-rain model shows no street flooding within about 100 feet." };
   }
   const deep = category === 2;
   if (floor === null) {
@@ -195,6 +196,8 @@ export default function UnitCutaway({
             strokeWidth="1.5"
           />
 
+          {/* Ground under the building, so it sits in the earth rather than floating. */}
+          <rect x={X0} y={ROWS.cellar[1]} width={X1 - X0} height={VH - ROWS.cellar[1]} fill={`url(#${uid}-hatch)`} />
           <path d={stoop} fill="var(--color-concrete-2)" stroke="var(--color-ink)" strokeWidth="2" strokeLinejoin="round" />
           <path
             d={`M 34 ${STREET - 22} L ${X0 - 10} ${ROWS.ground[1] - 22} H ${X0}`}
@@ -255,28 +258,26 @@ export default function UnitCutaway({
             >
               <input type="radio" name={name} value={f} checked={selected} onChange={() => onFloor(f)} className="sr-only" />
               <span className="flex items-center gap-2">
-                <span className="font-bold">{NAMES[f].name}</span>
+                <span className="-mx-1 rounded-sm bg-white/90 px-1 font-bold">{NAMES[f].name}</span>
                 {selected && <span className="rounded-sm bg-ink px-1.5 py-px text-xs font-bold text-white">Your unit</span>}
               </span>
-              {NAMES[f].note && <span className="text-sm text-ink-2">{NAMES[f].note}</span>}
+              {NAMES[f].note && (
+                <span className="-mx-1 self-start rounded-sm bg-white/90 px-1 text-sm text-ink-2">{NAMES[f].note}</span>
+              )}
             </label>
           );
         })}
 
-        {wet && (
-          <span
-            aria-hidden="true"
-            className={`absolute right-0 text-right text-xs font-bold leading-tight text-ink transition-opacity delay-500 duration-500 ${
-              risen ? "opacity-100" : "opacity-0"
-            }`}
-            style={{ bottom: pct(VH - surface + CREST + 22, VH), width: pct(VW - X1 - 6, VW) }}
-          >
-            Street water
-            <br />
-            <span className="tnum">{category === 2 ? "1 ft or more" : "4 in to 1 ft"}</span>
-          </span>
-        )}
       </div>
+
+      {wet && (
+        <p className="mx-auto mt-2 flex max-w-[30rem] items-start gap-2.5 text-ink">
+          <span aria-hidden="true" className="mt-[0.3em] h-3.5 w-5 shrink-0 rounded-[2px]" style={{ background: color }} />
+          <span>
+            Street water in heavy rain: <strong>{DEPTH_WORDS[category]}</strong>
+          </span>
+        </p>
+      )}
 
       <label
         className={`mt-3 inline-flex cursor-pointer items-center rounded-md border-2 px-3 py-1.5 font-bold ${

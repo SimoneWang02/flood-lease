@@ -121,7 +121,7 @@ export default function AddressSearch({ value, onChange, onSubmit, loading, erro
             onKeyDown={onKeyDown}
             onBlur={() => setOpen(false)}
             onFocus={() => typed.current && suggestions.length > 0 && setOpen(true)}
-            className="w-full rounded-md border-2 border-ink bg-white px-4 py-3 text-lg text-ink placeholder:text-ink-3 focus-visible:outline-offset-2"
+            className="w-full rounded-md border-2 border-ink bg-white px-4 py-3 font-display text-lg text-ink placeholder:text-ink-3 focus-visible:outline-offset-2"
           />
           <ul
             id={listId}
