@@ -1,8 +1,7 @@
 import type { RiskResult } from "../lib/risk";
+import { TEST_KIT_URL } from "../lib/links";
 import { pipeVerdict } from "../lib/verdicts";
 import { LINK, Section, Verdict } from "./ui";
-
-export const TEST_KIT_URL = "https://www.nyc.gov/site/dep/water/lead-in-drinking-water-test-kit.page";
 
 const MATERIAL_WORDS: Record<string, string> = {
   Lead: "lead",

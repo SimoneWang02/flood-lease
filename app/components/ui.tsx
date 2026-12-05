@@ -61,7 +61,7 @@ export function Section({
   source?: ReactNode;
 }) {
   return (
-    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-6 border-t-2 border-ink pt-5">
+    <section id={id} aria-labelledby={`${id}-heading`} className="scroll-mt-20 border-t-2 border-ink pt-5">
       <h2 id={`${id}-heading`} className="font-display text-2xl font-extrabold tracking-tight text-ink">
         {title}
       </h2>

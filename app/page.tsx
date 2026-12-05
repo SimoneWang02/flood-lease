@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import ActionPack from "./components/ActionPack";
 import AddressSearch from "./components/AddressSearch";
-import BasementBanner from "./components/BasementBanner";
+import JumpBar from "./components/JumpBar";
 import LeadCard from "./components/LeadCard";
 import LeaseChecklist from "./components/LeaseChecklist";
 import { RainSection, SeaSection } from "./components/RiskCard";
@@ -212,6 +212,10 @@ export default function Home() {
       ? prettyLabel(result.label)
       : `${result.lat.toFixed(5)}, ${result.lon.toFixed(5)}`
     : null;
+  // "90-20 183 Street, Hollis, NY" -> "90-20 183 Street" over "Hollis, NY". Coordinates stay whole.
+  const comma = result?.label && shownLabel ? shownLabel.indexOf(", ") : -1;
+  const street = comma > 0 && shownLabel ? shownLabel.slice(0, comma) : shownLabel;
+  const place = comma > 0 && shownLabel ? shownLabel.slice(comma + 2) : null;
   const addressError = failed && !offline && lookup && "address" in lookup.query && [400, 404].includes(lookup.status);
   const idle = !loading && !lookup && !offline;
 
@@ -229,11 +233,16 @@ export default function Home() {
 
         <main>
           <h1 className="font-display text-[2.5rem] font-black leading-[1.02] tracking-tight sm:text-[3.25rem]">
-            <span className="waterline">Could this apartment flood?</span>
+            <span
+              key={result ? "drained" : "high"}
+              className="waterline-level"
+              style={{ backgroundPositionY: result ? "12%" : "43%" }}
+            >
+              Could this apartment flood?
+            </span>
           </h1>
           <p className="mt-3 max-w-[36rem] text-lg text-ink-2">
-            Check any address against the city&apos;s flood maps and lead pipe records, then check the lease for the
-            flood disclosure New York law requires.
+            Check an address against the city&apos;s flood maps and lead pipe records, and a lease against the law.
           </p>
 
           <div className="mt-6 print:hidden">
@@ -248,29 +257,6 @@ export default function Home() {
           <p role="status" className="sr-only">
             {status}
           </p>
-
-          {idle && (
-            <div className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
-              <p className="text-ink-2">Or try:</p>
-              <ul className="flex flex-wrap gap-2">
-                {EXAMPLES.map((ex) => (
-                  <li key={ex.address}>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setText(ex.address);
-                        setFloor(ex.floor);
-                        void check({ address: ex.address }, "focus");
-                      }}
-                      className="rounded-md border-2 border-ink-3 px-3 py-1.5 text-sm font-bold text-ink hover:border-ink"
-                    >
-                      {ex.label}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
 
           {loading && !result && (
             <p className="mt-10 font-display text-2xl font-extrabold text-ink-2">Checking city records…</p>
@@ -297,24 +283,29 @@ export default function Home() {
                 tabIndex={-1}
                 className="scroll-mt-4 font-display text-[2rem] font-black leading-tight tracking-tight focus:outline-none"
               >
-                {/* The address stands in water as deep as the model shows: none, shallow or deep. */}
+                {/* The street line stands in water as deep as the model shows: dry, shallow or deep. */}
                 <span
                   key={`${shownLabel}-${result.rainfall.category}`}
-                  className={result.rainfall.category !== null ? "waterline-level" : undefined}
+                  className={`block ${result.rainfall.category !== null ? "waterline-level" : ""}`}
                   style={
                     result.rainfall.category !== null
-                      ? { backgroundPositionY: result.rainfall.category === 2 ? "46%" : "30%" }
+                      ? { backgroundPositionY: result.rainfall.category === 2 ? "62%" : "35%" }
                       : undefined
                   }
                 >
-                  {shownLabel}
+                  {street}
                 </span>
+                {place && <span className="block text-xl font-extrabold text-ink-2">{place}</span>}
               </h2>
               <p className="mt-1 text-sm text-ink-3">
                 {lookup?.source === "fallback"
                   ? "From a saved copy of city data. Live data didn't respond."
                   : "From live city data."}{" "}
-                Wrong spot? Pick the right one on the map.
+                Wrong spot?{" "}
+                <a href="#map" className="underline underline-offset-2">
+                  Pick the right one on the map
+                </a>
+                .
               </p>
               <ShareBar />
             </div>
@@ -330,9 +321,45 @@ export default function Home() {
             />
           </div>
 
-          {/* One map. On phones it sits in the flow under the address; on wide screens it fills the right side. */}
+          {idle && (
+            <div className="mt-6 flex flex-wrap items-center gap-x-3 gap-y-2 print:hidden">
+              <p className="text-ink-2">Or try:</p>
+              <ul className="flex flex-wrap gap-2">
+                {EXAMPLES.map((ex) => (
+                  <li key={ex.address}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setText(ex.address);
+                        setFloor(ex.floor);
+                        void check({ address: ex.address }, "focus");
+                      }}
+                      className="rounded-md border-2 border-ink-3 px-3 py-1.5 text-sm font-bold text-ink hover:border-ink"
+                    >
+                      {ex.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Directly in <main>, so it stays pinned through both result blocks and the map between them. */}
+          {result && !failed && (
+            <JumpBar risk={result} floor={floor} rent={rent} lease={lease.audit} leaseLoading={lease.loading} />
+          )}
+
+          {result && !failed && (
+            <div className={`mt-8 space-y-12 transition-opacity ${loading ? "opacity-50" : ""}`}>
+              <Summary risk={result} floor={floor} rent={rent} lease={lease.audit} leaseLoading={lease.loading} />
+              <RainSection category={result.rainfall.category} floor={floor} />
+            </div>
+          )}
+
+          {/* One map. On phones it sits in the flow as the heavy-rain evidence; on wide screens it fills the right side. */}
           <div
-            className={`relative mt-6 h-60 overflow-hidden rounded-md border-2 border-ink print:hidden sm:h-80 lg:fixed lg:inset-y-0 lg:right-0 lg:left-[var(--pane)] lg:mt-0 lg:h-auto lg:rounded-none lg:border-0 lg:border-l lg:border-rule ${
+            id="map"
+            className={`relative mt-6 scroll-mt-16 h-60 overflow-hidden rounded-md border-2 border-ink print:hidden sm:h-80 lg:fixed lg:inset-y-0 lg:right-0 lg:left-[var(--pane)] lg:mt-0 lg:h-auto lg:rounded-none lg:border-0 lg:border-l lg:border-rule ${
               idle ? "max-lg:mt-10" : ""
             }`}
           >
@@ -349,9 +376,6 @@ export default function Home() {
 
           {result && !failed && (
             <div className={`mt-10 space-y-12 transition-opacity ${loading ? "opacity-50" : ""}`}>
-              <BasementBanner floor={floor} risk={result} />
-              <Summary risk={result} floor={floor} rent={rent} lease={lease.audit} leaseLoading={lease.loading} />
-              <RainSection category={result.rainfall.category} floor={floor} />
               <LeaseChecklist
                 audit={lease.audit}
                 loading={lease.loading}

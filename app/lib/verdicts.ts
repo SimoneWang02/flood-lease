@@ -3,7 +3,7 @@
 import type { Tone } from "../components/ui";
 import { LEASE_ITEM_KEYS, type LeaseAudit } from "./lease";
 import type { Floor, RiskResult } from "./risk";
-import { isBasement, leadTone, trueCost } from "./rules";
+import { isBasement, leadTone, leaseContradicts, trueCost } from "./rules";
 
 export type Verdict = { tone: Tone; headline: string };
 
@@ -78,4 +78,38 @@ export function insuranceVerdict(rent: number | null, floor: Floor | null, risk:
     return { tone: "neutral", headline: `About ${money(cost.total)} a month with flood insurance` };
   }
   return { tone: "neutral", headline: `Flood insurance for your belongings: about ${money(cost.premiumAnnual)} a year` };
+}
+
+// One row per finding, in page order: the summary lists them and the jump bar marks them.
+export type VerdictRow = { id: string; topic: string; short: string; tone: Tone; text: string };
+
+export function verdictRows(
+  risk: RiskResult,
+  floor: Floor | null,
+  rent: number | null,
+  lease: LeaseAudit | null,
+  leaseLoading: boolean,
+): VerdictRow[] {
+  const rain = rainVerdict(risk.rainfall.category, floor);
+  const leaseV = leaseVerdict(lease, leaseLoading);
+  const pipe = pipeVerdict(risk.lead ?? null);
+  const sea = seaVerdict(risk.coastal);
+  const ins = insuranceVerdict(rent, floor, risk);
+  return [
+    { id: "rain", topic: "Heavy rain", short: "Rain", tone: rain.tone, text: rain.headline },
+    {
+      id: "lease",
+      topic: "Your lease",
+      short: "Lease",
+      tone: leaseV.tone,
+      // The most useful lease finding: "not in a floodplain" is true of the sea, not of rain.
+      text:
+        lease && leaseContradicts(lease, risk) && risk.rainfall.category !== null
+          ? `Says it's not in a floodplain, but that covers the sea, not rain. ${leaseV.headline}`
+          : leaseV.headline,
+    },
+    { id: "pipe", topic: "Water pipe", short: "Water pipe", tone: pipe.tone, text: pipe.headline },
+    { id: "sea", topic: "The sea", short: "Sea", tone: sea.tone, text: sea.headline },
+    { id: "insurance", topic: "Insurance", short: "Insurance", tone: ins.tone, text: ins.headline },
+  ];
 }

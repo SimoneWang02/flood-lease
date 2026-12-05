@@ -1,4 +1,5 @@
 import { tierText, type Floor, type RiskResult } from "../lib/risk";
+import { isBasement } from "../lib/rules";
 import { coastalExposure, rainVerdict, seaVerdict } from "../lib/verdicts";
 import { Section, Verdict } from "./ui";
 
@@ -25,6 +26,14 @@ export function RainSection({ category, floor }: { category: number | null; floo
       <div className="max-w-prose">
           <Verdict tone={v.tone}>{v.headline}</Verdict>
           <p className="mt-2 text-ink-2">{body}</p>
+          {category !== null && isBasement(floor) && (
+            <p className="mt-3 text-ink-2">
+              <strong className="text-ink">Legalization:</strong> the city&apos;s proposed path to make basement
+              apartments legal (DOB rule, Dec 3, 2026) leaves out units in flood areas like this one, under Local Law
+              126 of 2024. This {floor} may not qualify. Approximate: we use the stormwater map in place of the
+              city&apos;s official 10-year rainfall flood area, which isn&apos;t published as open data.
+            </p>
+          )}
           {category !== null && floor === null && (
             <p className="mt-3 text-ink-2">
               <strong className="text-ink">Below street level?</strong> This is most dangerous in a basement or cellar.

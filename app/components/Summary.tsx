@@ -2,12 +2,10 @@ import type { ReactNode } from "react";
 import type { LeaseAudit } from "../lib/lease";
 import type { Floor, RiskResult } from "../lib/risk";
 import { basementFlag, isBasement, leaseContradicts } from "../lib/rules";
-import { coastalExposure, insuranceVerdict, leaseCounts, leaseVerdict, pipeVerdict, rainVerdict, seaVerdict } from "../lib/verdicts";
-import { NOTIFY_NYC_URL } from "./BasementBanner";
-import { TEST_KIT_URL } from "./LeadCard";
-import { StatusMark, type Tone } from "./ui";
+import { coastalExposure, leaseCounts, pipeVerdict, verdictRows } from "../lib/verdicts";
+import { NOTIFY_NYC_URL, TEST_KIT_URL } from "../lib/links";
+import { StatusMark } from "./ui";
 
-type Row = { href: string; topic: string; tone: Tone; text: string };
 
 const EXTERNAL = { target: "_blank", rel: "noopener noreferrer" } as const;
 const A = "font-bold underline decoration-2 underline-offset-[3px] hover:decoration-ink-3";
@@ -25,33 +23,37 @@ export default function Summary({
   lease: LeaseAudit | null;
   leaseLoading: boolean;
 }) {
-  const rain = rainVerdict(risk.rainfall.category, floor);
-  const sea = seaVerdict(risk.coastal);
+  const rows = verdictRows(risk, floor, rent, lease, leaseLoading);
   const pipe = pipeVerdict(risk.lead ?? null);
-  const leaseV = leaseVerdict(lease, leaseLoading);
-  const ins = insuranceVerdict(rent, floor, risk);
-
-  const rows: Row[] = [
-    { href: "#rain", topic: "Heavy rain", tone: rain.tone, text: rain.headline },
-    {
-      href: "#lease",
-      topic: "Your lease",
-      tone: leaseV.tone,
-      // The most useful lease finding: "not in a floodplain" is true of the sea, not of rain.
-      text:
-        lease && leaseContradicts(lease, risk) && risk.rainfall.category !== null
-          ? `Says it's not in a floodplain, but that covers the sea, not rain. ${leaseV.headline}`
-          : leaseV.headline,
-    },
-    { href: "#pipe", topic: "Water pipe", tone: pipe.tone, text: pipe.headline },
-    { href: "#sea", topic: "The sea", tone: sea.tone, text: sea.headline },
-    { href: "#insurance", topic: "Insurance", tone: ins.tone, text: ins.headline },
-  ];
 
   // Only the steps that apply to this address, most urgent first.
   const flooding = risk.rainfall.category !== null || coastalExposure(risk.coastal).exposed;
   const missing = lease ? leaseCounts(lease).missing : null;
   const steps: { key: string; body: ReactNode }[] = [];
+  const basementAtRisk = basementFlag(floor, risk);
+  if (basementAtRisk) {
+    steps.push({
+      key: "exits",
+      body: (
+        <>
+          <strong>Make sure there are two ways out of the unit</strong>, and that nothing blocks them. Report unsafe
+          conditions to 311.
+        </>
+      ),
+    });
+    steps.push({
+      key: "alerts-basement",
+      body: (
+        <>
+          <strong>Get flood warnings on your phone</strong> from{" "}
+          <a href={NOTIFY_NYC_URL} {...EXTERNAL} className={A}>
+            Notify NYC<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+          , so you can leave before water rises.
+        </>
+      ),
+    });
+  }
   if (!lease && !leaseLoading) {
     steps.push({
       key: "photo",
@@ -88,7 +90,7 @@ export default function Summary({
       ),
     });
   }
-  if (flooding && !basementFlag(floor, risk)) {
+  if (flooding && !basementAtRisk) {
     steps.push({
       key: "alerts",
       body: (
@@ -115,16 +117,16 @@ export default function Summary({
   }
 
   return (
-    <section aria-labelledby="summary-heading" className="rounded-md bg-concrete p-5 sm:p-6">
+    <section id="summary" aria-labelledby="summary-heading" className="scroll-mt-20 rounded-md bg-concrete p-5 sm:p-6">
       <h2 id="summary-heading" className="font-display text-2xl font-extrabold tracking-tight">
         Before you sign
       </h2>
       <ul className="mt-3 divide-y divide-rule">
         {rows.map((r) => (
-          <li key={r.href} className="flex items-start gap-3 py-2.5">
+          <li key={r.id} className="flex items-start gap-3 py-2.5">
             <StatusMark tone={r.tone} className="mt-0.5" />
             <p className="min-w-0">
-              <a href={r.href} className={A}>
+              <a href={`#${r.id}`} className={A}>
                 {r.topic}
               </a>
               <span className="text-ink-2">: {r.text}</span>

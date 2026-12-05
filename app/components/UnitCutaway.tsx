@@ -147,7 +147,7 @@ export default function UnitCutaway({
               <line x1="0" y1="0" x2="0" y2="8" stroke="var(--color-concrete-2)" strokeWidth="3" />
             </pattern>
             <pattern id={`${uid}-wet`} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)">
-              <rect width="7" height="7" fill={FLOOD_COLORS.nuisance} fillOpacity="0.28" />
+              <rect width="7" height="7" fill={FLOOD_COLORS.nuisance} fillOpacity="0.5" />
               <line x1="0" y1="0" x2="0" y2="7" stroke={FLOOD_COLORS.deep} strokeWidth="2" strokeOpacity="0.55" />
             </pattern>
             <clipPath id={`${uid}-outside`}>
@@ -261,7 +261,8 @@ export default function UnitCutaway({
                 <span className="-mx-1 rounded-sm bg-white/90 px-1 font-bold">{NAMES[f].name}</span>
                 {selected && <span className="rounded-sm bg-ink px-1.5 py-px text-xs font-bold text-white">Your unit</span>}
               </span>
-              {NAMES[f].note && (
+              {/* Once the water line runs through the chosen unit, the note would only cover it. */}
+              {NAMES[f].note && !(selected && below) && (
                 <span className="-mx-1 self-start rounded-sm bg-white/90 px-1 text-sm text-ink-2">{NAMES[f].note}</span>
               )}
             </label>
