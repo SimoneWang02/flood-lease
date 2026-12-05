@@ -33,7 +33,7 @@ const ORDER: Floor[] = ["upper", "ground", "basement", "cellar"];
 const NAMES: Record<Floor, { name: string; note?: string }> = {
   upper: { name: "Upper floor" },
   ground: { name: "Ground floor" },
-  basement: { name: "Basement", note: "partly below the street" },
+  basement: { name: "Basement", note: "partly underground" },
   cellar: { name: "Cellar", note: "half or more below" },
 };
 // Areaway well on the right, in front of the basement window.
@@ -263,7 +263,9 @@ export default function UnitCutaway({
               </span>
               {/* Once the water line runs through the chosen unit, the note would only cover it. */}
               {NAMES[f].note && !(selected && below) && (
-                <span className="-mx-1 self-start rounded-sm bg-white/90 px-1 text-sm text-ink-2">{NAMES[f].note}</span>
+                <span className="-mx-1 self-start rounded-sm bg-white/90 px-1 text-sm text-ink-2 max-[380px]:text-xs">
+                  {NAMES[f].note}
+                </span>
               )}
             </label>
           );
