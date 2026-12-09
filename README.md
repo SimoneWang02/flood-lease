@@ -9,8 +9,8 @@ FloodLease is a one-page web app for New York City renters. You type an address 
 You need Node 20.9 or later.
 
 ```bash
-git clone https://github.com/SimoneWang02/concrete-canoe-hackathon.git
-cd concrete-canoe-hackathon
+git clone https://github.com/SimoneWang02/flood-lease.git
+cd flood-lease
 npm install
 cp .env.example .env   # fill in ANTHROPIC_API_KEY (not used yet in Milestone 1)
 npm run dev
